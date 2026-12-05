@@ -78,5 +78,17 @@
 
   <p class="foot">娱乐向趣味测试，结果仅供娱乐<br>答题数据经 Supabase 处理并存储于境外</p>
 </div>
+<script>
+// 专属链接的 ?k=TOKEN 要带到四个测评页，否则密码门拿不到访问码
+(function () {
+  var k = new URLSearchParams(location.search).get('k');
+  if (!k) return;
+  document.querySelectorAll('a.card').forEach(function (a) {
+    var u = new URL(a.getAttribute('href'), location.href);
+    u.searchParams.set('k', k);
+    a.href = u.pathname + u.search;
+  });
+})();
+</script>
 </body>
 </html>
