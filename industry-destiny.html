@@ -150,6 +150,9 @@
   .gate-card h3 { margin: 0 0 8px; font-size: 17px; color: var(--deep); }
   .gate-card p { margin: 0 0 18px; font-size: 12px; color: var(--ink-soft); line-height: 1.7; }
   .gate-card input { width: 100%; box-sizing: border-box; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 12px; font-size: 14px; margin-bottom: 10px; color: var(--deep); }
+  .gate-pwd { position: relative; }
+  .gate-pwd input { padding-right: 62px; margin-bottom: 0; letter-spacing: 1px; }
+  .gate-eye { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: none; background: transparent; color: #e8661f; font-size: 12px; font-weight: 700; cursor: pointer; padding: 8px; }
   .gate-card .err { color: #c0392b; font-size: 12px; min-height: 18px; margin: 2px 0 8px; }
 </style>
 </head>
@@ -244,9 +247,11 @@
   <div class="gate on" id="accessGate">
     <div class="gate-card">
       <h3>输入专属密码</h3>
-      <p>这是限量测试，请使用发放给你的密码进入。<br>每个密码可完成 5 次测试。</p>
-      <input id="gateToken" type="text" placeholder="访问码（链接中已带，可留空）" autocomplete="off">
-      <input id="gatePassword" type="password" placeholder="请输入专属密码" autocomplete="off">
+      <p>专属入口已随链接打开，这里只需粘贴密码。<br>每个密码可完成 5 次测试。</p>
+      <div class="gate-pwd">
+        <input id="gatePassword" type="password" placeholder="粘贴专属密码" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button type="button" class="gate-eye" id="gateEye" aria-label="显示或隐藏密码">显示</button>
+      </div>
       <div class="err" id="gateErr"></div>
       <button class="btn" id="gateBtn">验证并进入</button>
     </div>
@@ -663,44 +668,56 @@ function downloadPoster() {
 initText();
 renderQuiz();
 
-// 访问密码门：链接带 ?k=TOKEN，密码单独发送；校验由服务端完成
+// 访问密码门：入口链接带 ?k=TOKEN，密码由用户粘贴；校验由服务端完成
 (function initAccessGate() {
   const cfg = window.QUIZ_CONFIG || {};
   if (cfg.requireAccess === false) return;
   const productId = cfg.productId || 'default';
   const gate = document.getElementById('accessGate');
-  const tokenInput = document.getElementById('gateToken');
   const pwInput = document.getElementById('gatePassword');
+  const eye = document.getElementById('gateEye');
   const err = document.getElementById('gateErr');
   const btn = document.getElementById('gateBtn');
   if (!gate || !window.QuizClient) return;
 
+  // 密码显示 / 隐藏
+  if (eye && pwInput) {
+    eye.onclick = () => {
+      const show = pwInput.type === 'password';
+      pwInput.type = show ? 'text' : 'password';
+      eye.textContent = show ? '隐藏' : '显示';
+      pwInput.focus();
+    };
+  }
+
   const params = new URLSearchParams(location.search);
   const urlToken = (params.get('k') || '').trim();
-  tokenInput.value = urlToken;
-
   const cached = QuizClient.getAccess(productId);
   if (cached && cached.token && (!urlToken || cached.token === urlToken)) {
     gate.classList.remove('on');
     return;
   }
   if (urlToken && cached && cached.token !== urlToken) QuizClient.clearAccess(productId);
+  if (!urlToken) {
+    err.textContent = '专属入口缺失，请从领码页重新打开测评链接';
+    btn.disabled = true;
+    return;
+  }
 
   btn.onclick = async () => {
-    const token = tokenInput.value.trim();
     const password = pwInput.value;
     err.textContent = '';
-    if (!token || !password) { err.textContent = '请填写访问码和密码'; return; }
+    if (!password) { err.textContent = '请粘贴专属密码'; return; }
     btn.disabled = true; btn.textContent = '验证中…';
     try {
-      const r = await QuizClient.verifyAccess(token, password);
+      const r = await QuizClient.verifyAccess(urlToken, password);
       if (!r.ok) {
         err.textContent = r.reason === 'limit_reached'
           ? '这个密码的 5 次机会已用完'
-          : r.reason === 'disabled' ? '该密码已停用' : '访问码或密码不正确';
+          : r.reason === 'disabled' ? '该密码已停用' : '密码不正确，请检查后重试';
         return;
       }
-      QuizClient.saveAccess(productId, token, password);
+      QuizClient.saveAccess(productId, urlToken, password);
       gate.classList.remove('on');
     } catch (e) {
       err.textContent = '验证失败，请稍后重试';
