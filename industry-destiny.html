@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<!--
+  行业本命占卜机 v1.0（基于通用测评模板定制）
+  ============================================================
+  产品定位：用「霍兰德职业兴趣理论 RIASEC」做正式外壳，
+            用抽卡式行业卡牌 + 玄学夸奖文案做趣味内核。
+            测的是"你和哪个行业双向奔赴"，不是真实职业测评。
+
+  与模板的差异：
+  - 人格层：MBTI 四字类型 → 霍兰德六型（R/I/A/S/C/E）本命行业卡
+  - 结果展示：四维倾向条 → 六维雷达条 + 稀有度 + 天赋关键词
+  - 题目 options 的 tags 绑定 RIASEC 字母，calcRiasec() 累计得出主导型
+  - riasecTypes 配六型行业卡文案，riasecAxes 配六维名称
+  - 所有文案正向，脚注保留"娱乐向趣味测评"，不宣称职业测评效力
+
+  复用方式：只改 CONFIG 即可换主题；接 AI 时填 apiEndpoint，
+  后端返回与 buildLocalResult() 同结构的 JSON（含 riasec 字段）。
+  ============================================================
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AI 测评模板</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #F5F8FC; --card: #FFFFFF;
+    --primary: #3B6BD6; --deep: #1E4A9E; --soft: #E6EFFB; --gold: #B8860B;
+    --ink: #1F2A3D; --ink-soft: #5A6B85; --line: rgba(31,42,61,.12);
+  }
+  html, body { margin: 0; padding: 0; background: #EDE6DC; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--ink); }
+  body { display: flex; justify-content: center; min-height: 100vh; }
+  #phone { width: 100%; max-width: 430px; background: var(--bg); min-height: 100vh; position: relative; overflow-x: hidden; box-shadow: 0 0 40px rgba(0,0,0,.08); }
+  .page { display: none; min-height: 100vh; padding: 24px 22px 40px; }
+  .page.active { display: block; animation: fade .35s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .topbar { display: flex; align-items: center; justify-content: space-between; height: 36px; font-size: 13px; color: var(--ink-soft); }
+  .back { cursor: pointer; padding: 6px 10px 6px 0; font-size: 14px; }
+  .back::before { content: "‹"; font-size: 22px; margin-right: 4px; vertical-align: -2px; }
+  .eyebrow { font-size: 11px; letter-spacing: .2em; color: var(--gold); font-weight: 700; text-align: center; margin-top: 24px; }
+  h1 { font-size: 32px; line-height: 1.25; text-align: center; margin: 12px 0 8px; font-weight: 800; letter-spacing: -.02em; }
+  h1 .hl { color: var(--primary); }
+  .sub { text-align: center; font-size: 14px; color: var(--ink-soft); margin: 0 auto 24px; max-width: 320px; line-height: 1.7; }
+  .wall { display: flex; gap: 10px; justify-content: center; margin: 26px 0 30px; }
+  .mini { width: 30%; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 8px; text-align: center; transform: rotate(-3deg); }
+  .mini:nth-child(2) { transform: rotate(2deg) translateY(-6px); }
+  .mini:nth-child(3) { transform: rotate(-2deg); }
+  .mini .m-score { font-size: 22px; font-weight: 800; color: var(--primary); }
+  .mini .m-tag { font-size: 10px; color: var(--ink-soft); margin-top: 2px; }
+  .btn { display: block; width: 100%; padding: 16px; border: none; border-radius: 14px; background: var(--primary); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; letter-spacing: .02em; }
+  .btn:active { transform: scale(.98); }
+  .btn.ghost { background: transparent; color: var(--ink-soft); border: 1px solid var(--line); font-size: 14px; font-weight: 500; margin-top: 12px; }
+  .foot-note { text-align: center; font-size: 11px; color: #A08F80; margin-top: 18px; line-height: 1.6; }
+  .tabs { display: flex; gap: 8px; margin: 24px 0 16px; }
+  .tab { flex: 1; padding: 11px; text-align: center; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font-size: 14px; cursor: pointer; }
+  .tab.on { background: var(--soft); border-color: var(--primary); color: var(--deep); font-weight: 700; }
+  .panel { display: none; }
+  .panel.on { display: block; }
+  .drop { border: 2px dashed #B9CCE8; border-radius: 16px; background: var(--card); padding: 36px 16px; text-align: center; cursor: pointer; }
+  .drop:active { background: var(--soft); }
+  .drop .ico { font-size: 30px; }
+  .drop .t { font-size: 14px; font-weight: 600; margin: 8px 0 4px; }
+  .drop .d { font-size: 12px; color: var(--ink-soft); }
+  .preview { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; display: none; margin-top: 12px; }
+  textarea { width: 100%; min-height: 150px; border: 1px solid var(--line); border-radius: 14px; padding: 14px; font-size: 14px; font-family: inherit; background: var(--card); color: var(--ink); resize: vertical; }
+  textarea:focus { outline: none; border-color: var(--primary); }
+  .hint { font-size: 12px; color: var(--ink-soft); margin-top: 10px; line-height: 1.6; }
+  .quiz-progress { display: flex; align-items: center; gap: 10px; margin: 22px 0 6px; }
+  .quiz-progress .qp-num { font-size: 12px; color: var(--ink-soft); font-weight: 600; flex: none; }
+  .quiz-progress .qp-track { flex: 1; height: 6px; background: var(--soft); border-radius: 99px; overflow: hidden; }
+  .quiz-progress .qp-track i { display: block; height: 100%; width: 0; background: var(--primary); border-radius: 99px; transition: width .3s ease; }
+  .quiz-q { font-size: 18px; font-weight: 700; line-height: 1.5; margin: 20px 0 18px; }
+  .quiz-q .qidx { color: var(--primary); margin-right: 8px; }
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .opt { background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; padding: 14px 16px; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: border-color .15s, background .15s; }
+  .opt:active { transform: scale(.98); }
+  .opt .dot { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line); flex: none; display: flex; align-items: center; justify-content: center; }
+  .opt.on { border-color: var(--primary); background: var(--soft); color: var(--deep); font-weight: 600; }
+  .opt.on .dot { border-color: var(--primary); background: var(--primary); }
+  .opt.on .dot::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+  .quiz-nav { display: flex; justify-content: space-between; margin-top: 20px; }
+  .quiz-nav span { font-size: 13px; color: var(--primary); cursor: pointer; }
+  .quiz-nav span.grey { color: var(--ink-soft); }
+  .privacy-box { display: flex; align-items: flex-start; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 16px 0 4px; cursor: pointer; }
+  .privacy-box input { margin: 2px 0 0; width: 16px; height: 16px; accent-color: var(--primary); flex: none; cursor: pointer; }
+  .privacy-box .pt { font-size: 12px; line-height: 1.6; color: var(--ink-soft); }
+  .privacy-box .pt b, .privacy-box .pt .plink { color: var(--primary); font-weight: 600; cursor: pointer; }
+  .privacy-box.warn { border-color: var(--primary); background: var(--soft); }
+  .privacy-sheet { max-height: 70vh; overflow-y: auto; }
+  .privacy-sheet .row { margin-bottom: 16px; }
+  .privacy-sheet .row h4 { margin: 0 0 5px; font-size: 14px; color: var(--deep); }
+  .privacy-sheet .row p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--ink-soft); }
+  #pageLoading { display: none; text-align: center; padding-top: 22vh; }
+  #pageLoading.active { display: block; }
+  .fish { font-size: 56px; animation: swim 1.6s ease-in-out infinite; display: inline-block; }
+  @keyframes swim { 0%,100% { transform: translateX(-8px) rotate(-6deg); } 50% { transform: translateX(8px) rotate(6deg); } }
+  .load-t { font-size: 17px; font-weight: 700; margin: 20px 0 6px; }
+  .load-d { font-size: 13px; color: var(--ink-soft); }
+  .load-bar { height: 6px; background: var(--soft); border-radius: 99px; margin: 26px auto 0; max-width: 240px; overflow: hidden; }
+  .load-bar i { display: block; height: 100%; width: 0; background: var(--primary); border-radius: 99px; transition: width .4s linear; }
+  .result-card { background: linear-gradient(155deg, #EDF4FF, #DBE8FC); border: 1px solid #B9D0F0; border-radius: 20px; padding: 22px; margin-top: 18px; }
+  .rc-top { text-align: center; font-size: 11px; letter-spacing: .16em; color: var(--deep); font-weight: 700; }
+  .rc-score { text-align: center; font-size: 66px; font-weight: 800; line-height: 1.1; color: var(--primary); }
+  .rc-score span { font-size: 18px; color: var(--deep); }
+  .rc-persona { text-align: center; font-size: 16px; font-weight: 800; color: var(--deep); margin: 4px 0 4px; }
+  .rc-pct { text-align: center; font-size: 11px; color: var(--gold); font-weight: 700; }
+  .affinity { margin: 16px 0 4px; padding: 13px 16px; background: rgba(255,255,255,.72); border-radius: 14px; }
+  .affinity .af-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--deep); font-weight: 600; }
+  .affinity .af-score { font-size: 28px; font-weight: 800; color: var(--primary); }
+  .affinity .af-track { height: 8px; background: #C3D6F2; border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .affinity .af-track i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--primary), var(--gold)); border-radius: 99px; transition: width .9s ease; }
+  .affinity .af-note { font-size: 11px; color: var(--ink-soft); margin-top: 7px; line-height: 1.5; }
+  .mbti-badge { margin: 16px 0 4px; padding: 14px 16px; background: rgba(255,255,255,.72); border-radius: 14px; }
+  .mbti-badge .mb-head { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .mbti-badge .mb-code { font-size: 30px; font-weight: 800; color: var(--primary); letter-spacing: .08em; }
+  .mbti-badge .mb-name { font-size: 14px; font-weight: 600; color: var(--deep); }
+  .mbti-badge .mb-caption { text-align: center; font-size: 11px; color: var(--gold); margin-top: 4px; letter-spacing: .05em; }
+  .mb-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+  .mb-tags span { font-size: 11px; padding: 3px 9px; border-radius: 99px; background: var(--soft); color: var(--deep); }
+  .mbti-dims { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px 12px; margin-top: 14px; }
+  .mbti-dims .md { font-size: 11px; color: var(--deep); }
+  .mbti-dims .md .md-lab { display: flex; justify-content: space-between; margin-bottom: 3px; }
+  .mbti-dims .md .md-track { height: 5px; background: #C3D6F2; border-radius: 99px; overflow: hidden; }
+  .mbti-dims .md .md-fill { height: 100%; width: 0; background: var(--gold); border-radius: 99px; transition: width .8s ease; }
+  .mbti-dims .md .md-fill.right { margin-left: auto; }
+  .bars { margin: 20px 0 16px; }
+  .bar { margin: 11px 0; }
+  .bar .lab { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; color: var(--deep); }
+  .bar .track { height: 7px; background: #C3D6F2; border-radius: 99px; overflow: hidden; }
+  .bar .fill { height: 100%; width: 0; background: var(--primary); border-radius: 99px; transition: width .9s cubic-bezier(.2,.8,.2,1); }
+  .quote { background: rgba(255,255,255,.8); border-radius: 12px; padding: 14px 16px; font-size: 13px; line-height: 1.7; color: var(--deep); }
+  .share-text { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 13px; margin: 14px 0 4px; }
+  .share-text .lbl { font-size: 11px; color: var(--ink-soft); margin-bottom: 6px; }
+  .copy { float: right; font-size: 12px; color: var(--primary); cursor: pointer; font-weight: 600; }
+  .modal { display: none; position: absolute; inset: 0; background: rgba(61,43,31,.7); z-index: 20; align-items: flex-end; }
+  .modal.on { display: flex; }
+  .sheet { background: var(--bg); width: 100%; border-radius: 20px 20px 0 0; padding: 20px; animation: up .3s ease; }
+  @keyframes up { from { transform: translateY(100%); } to { transform: none; } }
+  .sheet h3 { margin: 0 0 12px; font-size: 15px; text-align: center; }
+  #poster { width: 100%; border-radius: 12px; display: block; }
+  .sheet .tip { font-size: 11px; color: var(--ink-soft); text-align: center; margin: 10px 0; }
+  .close { position: absolute; top: 14px; right: 18px; font-size: 20px; color: #fff; cursor: pointer; }
+  .toast { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); background: rgba(61,43,31,.9); color: #fff; padding: 10px 18px; border-radius: 99px; font-size: 13px; display: none; z-index: 30; }
+  .toast.on { display: block; animation: fade .2s; }
+  .hidden-input { display: none; }
+</style>
+</head>
+<body>
+<div id="phone">
+
+  <section class="page active" id="pageLanding">
+    <div class="topbar"><span>9:41</span><span>●●● ▰</span></div>
+    <div class="eyebrow" id="landEyebrow"></div>
+    <h1 id="landTitle"></h1>
+    <p class="sub" id="landSub"></p>
+    <div class="wall" id="landWall"></div>
+    <button class="btn" id="landCta"></button>
+    <div class="foot-note" id="landFoot"></div>
+  </section>
+
+  <section class="page" id="pageUpload">
+    <div class="topbar"><span class="back" onclick="go('landing')">返回</span><span id="uploadHead"></span></div>
+    <h2 style="font-size:22px;margin:22px 0 4px;" id="uploadTitle"></h2>
+    <p class="sub" style="text-align:left;margin:0;" id="uploadSub"></p>
+    <label class="privacy-box" id="privacyBox">
+      <input type="checkbox" id="privacyCheck">
+      <span class="pt" id="privacyText"></span>
+    </label>
+    <div class="quiz-progress">
+      <span class="qp-num" id="quizNum">第 1 / 5 题</span>
+      <div class="qp-track"><i id="quizFill"></i></div>
+    </div>
+    <div class="quiz-q" id="quizQuestion"></div>
+    <div class="options" id="quizOptions"></div>
+    <div class="quiz-nav"><span id="quizPrev">‹ 上一题</span><span id="quizNext">跳过此题 ›</span></div>
+    <button class="btn" style="margin-top:20px;display:none;" id="uploadStart"></button>
+    <div class="foot-note" id="uploadFoot"></div>
+  </section>
+
+  <section class="page" id="pageLoading">
+    <div class="fish" id="loadFish"></div>
+    <div class="load-t" id="loadTitle"></div>
+    <div class="load-d" id="loadDesc"></div>
+    <div class="load-bar"><i id="loadFill"></i></div>
+  </section>
+
+  <section class="page" id="pageResult">
+    <div class="topbar"><span class="back" onclick="go('landing')">返回</span><span id="resultHead"></span></div>
+    <div class="result-card">
+      <div class="rc-top" id="rcTop"></div>
+      <div class="rc-score" id="rcScore"></div>
+      <div class="rc-persona" id="rcPersona"></div>
+      <div class="rc-pct" id="rcPct"></div>
+      <div class="affinity" id="affinityBox">
+        <div class="af-head"><span>行业缘分指数</span><span class="af-score" id="afScore">92</span></div>
+        <div class="af-track"><i id="afFill"></i></div>
+        <div class="af-note" id="afNote"></div>
+      </div>
+      <div class="mbti-badge" id="riasecBadge">
+        <div class="mb-head"><span class="mb-code" id="mbCode"></span><span class="mb-name" id="mbName"></span></div>
+        <div class="mb-caption" id="mbCaption"></div>
+        <div class="mb-tags" id="mbTags"></div>
+        <div class="mbti-dims" id="mbDims"></div>
+      </div>
+      <div class="bars" id="rcBars"></div>
+      <div class="quote" id="rcQuote"></div>
+    </div>
+    <div class="share-text">
+      <div class="lbl">分享文案（已帮你写好）<span class="copy" onclick="copyText()">复制</span></div>
+      <div id="rcShare"></div>
+    </div>
+    <button class="btn" style="margin-top:16px;" onclick="openShare()">生成分享海报 →</button>
+    <button class="btn ghost" onclick="go('landing')">再测一次</button>
+    <div class="foot-note" id="resultFoot"></div>
+  </section>
+
+  <div class="modal" id="shareModal">
+    <div class="close" onclick="closeShare()">×</div>
+    <div class="sheet">
+      <h3>你的专属海报</h3>
+      <canvas id="poster" width="750" height="1334"></canvas>
+      <div class="tip">手机端长按图片保存 · 电脑端点下方下载</div>
+      <button class="btn" onclick="downloadPoster()">保存海报</button>
+    </div>
+  </div>
+
+  <div class="modal" id="privacyModal">
+    <div class="close" onclick="closePrivacy()">×</div>
+    <div class="sheet privacy-sheet">
+      <h3>隐私说明</h3>
+      <div id="privacyDetail"></div>
+      <button class="btn" style="margin-top:8px;" onclick="closePrivacy()">我知道了</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./supabase/quiz-client.js"></script>
+<script>
+/* ============================================================
+   配置区：复用时只改这里
+   ============================================================ */
+// ===== Supabase 接入配置 =====
+// 填入项目 URL 和 anon key 即启用云端；留空则本地降级运行（原型可直接体验）
+window.QUIZ_CONFIG = {
+  supabaseUrl: 'https://ajhwslbdapuqrhkycdtu.supabase.co',
+  supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFqaHdzbGJkYXB1cXJoa3ljZHR1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NTU4MzksImV4cCI6MjExMjAzMTgzOX0.FtR9gG8uXnVf1i9bW4eNVl_owi-kh_LE-0lwON2yoYU',
+  productId: 'industry-destiny',
+  mode: 'riasec',
+};
+
+const CONFIG = {
+  brand: {
+    name: '我的行业本命占卜机',
+    eyebrow: 'CAREER DESTINY · 行业本命占卜机',
+    title: '你的<span class="hl">本命行业</span><br>是什么？',
+    subtitle: '基于霍兰德职业兴趣理论，5 道问题测出与你双向奔赴的行业。<br>准不准不重要，被祝福很开心。',
+    cta: '免费抽取我的本命行业 →',
+    foot: '已有 18,420 人测过 · 89% 觉得"被说中了"<br>娱乐向趣味测评，结果仅供娱乐',
+    uploadHead: '回答问题',
+    uploadTitle: '先认识一下你',
+    uploadSub: '5 道场景选择题，看看你的兴趣天生偏向哪个行业。',
+    quizPrev: '‹ 上一题',
+    quizNext: '跳过此题 ›',
+    quizFinish: '开始鉴定 ✦',
+    privacyText: '我已阅读并同意 <span class="plink" onclick="openPrivacy()">《隐私说明》</span>，并同意我的答题数据经 Supabase 处理、存储于中国境内以外地区。',
+    privacyWarn: '请先阅读并同意隐私说明再开始测评',
+    privacyDetail: [
+      ['我们收集什么', '仅你主动填写的答题选项。不会索要姓名、手机号、学校、身份证等敏感信息。'],
+      ['怎么用', '你的答案会通过 Supabase 的服务接口处理，用于生成你的测评报告。数据不会被用于模型训练，也不会出售或提供给第三方。'],
+      ['数据存储在哪里', '本产品使用 Supabase 作为后端服务，其服务器位于中国境内以外地区（如日本东京、新加坡等）。你的答题数据会被传输并存储在该等境外地区，这构成个人信息的跨境传输。'],
+      ['跨境传输与你的同意', '为向你提供测评报告，我们需要将上述数据传输至境外服务器。依据《个人信息保护法》，我们在此向你告知该情况，并通过你的勾选取得对此次跨境传输的单独同意。'],
+      ['如何保存', '数据仅用于生成你本次报告，不用于其他用途。你可以随时联系我们要求查看或删除你的数据。'],
+      ['分享说明', '生成的海报与文案由你自行决定是否分享，我们不会自动收集或公开你的测评结果。'],
+      ['你的权利', '你有权拒绝提供以上信息；拒绝后可不勾选本说明并跳过测评，不影响页面浏览。同意后若想撤回，可随时联系我们。']
+    ],
+    uploadFoot: '答题数据将经 Supabase 处理并存储于境外，详见《隐私说明》',
+    loadFish: '🧭',
+    loadTitle: '正在解析你的职业兴趣密码…',
+    loadDesc: '霍兰德 RIASEC 模型 × 行业适配度分析中',
+    resultHead: '鉴定结果',
+    reportTitle: '行业缘分指数 × 本命行业鉴定报告',
+    resultFoot: '转发这张本命行业卡，愿你遇见对的方向 🍀',
+    shareLbl: '我的行业缘分指数 {affinity}！本命行业是「{industry}」，{mbti} 型·{mbtiName}——{quote} 来抽抽你的行业本命，看看是不是被行业追着跑',
+    pctPrefix: '行业契合度 TOP ',
+    mbCaption: '基于霍兰德职业兴趣理论（RIASEC）· 本命行业卡'
+  },
+  theme: {
+    bg:'#F5F8FC', card:'#FFFFFF', primary:'#3B6BD6', deep:'#1E4A9E',
+    soft:'#E6EFFB', gold:'#B8860B', ink:'#1F2A3D', inkSoft:'#5A6B85'
+  },
+  dimensions: ['目标清晰度','行动驱动力','协作适配度','成长敏锐度','抗压复原力','行业缘分值'],
+  personas: [
+    { name:'行业追着跑体质', line:'不是你在挑行业，是行业在等你。' },
+    { name:'天赋精准命中', line:'你的兴趣点，恰好是行业的缺口。' },
+    { name:'顺势而为型', line:'你总能在对的方向上，遇到对的人。' },
+    { name:'长期主义赢家', line:'你愿意深耕的样子，行业都看在眼里。' },
+    { name:'跨界潜力股', line:'你的可能性，从来不止一条赛道。' },
+    { name:'稳定上升型', line:'你的每一步，都在悄悄靠近理想。' }
+  ],
+  wall: [ {score:96, tag:'R · 硬核造物者'}, {score:91, tag:'I · 前沿探索者'}, {score:88, tag:'A · 创意炼金师'} ],
+  // 行业兴趣场景题（与锦鲤版的"专业/目标行业/城市/拿手"完全错开）
+  // 每题 6 个选项各绑定一个 RIASEC 字母，保证六型机会均等
+  questions: [
+    { title: '有一个整天没有任何安排的假日，你会自然地被哪件事吸引？', options: ['动手组装 / 修理 / 做点小东西', '追着一个"为什么"查个底朝天', '写点什么、画点什么、做点内容', '约人聊天，听故事也帮人出主意', '张罗一件大事，把大家组织起来', '把房间 / 日程 / 清单整理得井井有条'], tags: ['R', 'I', 'A', 'S', 'E', 'C'] },
+    { title: '刷到一条行业新闻，你最可能点开的是哪类？', options: ['一项新设备 / 新工艺的突破', '一份前沿研究的成果解读', '一个刷屏的创意营销案例', '一个帮助普通人的服务创新', '一家公司逆势翻盘的商业故事', '一份结构清晰的行业数据报告'], tags: ['R', 'I', 'A', 'S', 'E', 'C'] },
+    { title: '你心目中理想的工作日常，更像哪一种画面？', options: ['在车间 / 现场 / 实验室动手解决问题', '独自钻研，和模型 / 数据 / 文献为伴', '和创意团队脑暴，把点子变成作品', '每天面对不同的人，帮他们解决难题', '开会推进项目，带团队冲目标', '流程清晰、节奏稳定，把事做得滴水不漏'], tags: ['R', 'I', 'A', 'S', 'E', 'C'] },
+    { title: '如果工作五年后回头看，你最希望留下什么？', options: ['一个实实在在做出来、用得上的东西', '一个被验证的答案或新发现', '一个被人记住的原创作品', '一群因为你而变得更好的人', '一个从 0 到 1 被做成的事业', '一套被别人长期沿用的方法或规范'], tags: ['R', 'I', 'A', 'S', 'E', 'C'] },
+    { title: '下面哪种"工作里的憋屈"最让你受不了？', options: ['想法很多却迟迟落不了地', '问题摆在眼前却没人愿意深究', '每天重复，完全没有创作空间', '只剩效率，没有人情味', '机会就在眼前却没人推动', '计划天天变，一点章法都没有'], tags: ['R', 'I', 'A', 'S', 'E', 'C'] }
+  ],
+  // 霍兰德六型：字母、名称、本命行业、天赋关键词、稀有度、正向文案
+  riasecAxes: [
+    { code:'R', name:'现实型' }, { code:'I', name:'研究型' }, { code:'A', name:'艺术型' },
+    { code:'S', name:'社会型' }, { code:'E', name:'企业型' }, { code:'C', name:'常规型' }
+  ],
+  riasecTypes: {
+    'R': { name:'硬核造物者', industry:'智能制造 / 工程技术', keywords:['动手力','解决力','踏实'], rarity:'SR', line:'你把想法变成现实的能力，是行业最硬的通货。' },
+    'I': { name:'前沿探索者', industry:'人工智能 / 科研数据', keywords:['好奇心','逻辑力','钻研'], rarity:'SSR', line:'你追的是unknown，行业追的是你。' },
+    'A': { name:'创意炼金师', industry:'设计 / 内容 / 传媒', keywords:['审美力','想象力','表达'], rarity:'SR', line:'你脑子里那些奇思妙想，正是行业缺的那一味。' },
+    'S': { name:'人心工程师', industry:'教育 / 咨询 / 公共服务', keywords:['共情力','沟通力','温暖'], rarity:'SR', line:'你让事情有温度，这在职场是稀缺能力。' },
+    'E': { name:'商业操盘手', industry:'金融 / 互联网 / 创业', keywords:['行动力','领导力','目标感'], rarity:'SSR', line:'你天生适合把机会，变成实实在在的结果。' },
+    'C': { name:'秩序守护者', industry:'财务 / 运营 / 体制内', keywords:['细致','靠谱','稳定'], rarity:'R', line:'你把复杂的事理得清清楚楚，团队因你而安心。' }
+  },
+  scoreRange: [78, 99],
+  // 接入真实 AI 时填后端地址，留空则用本地模拟
+  apiEndpoint: ''
+};
+
+/* 把主题色写入 CSS 变量 */
+Object.entries(CONFIG.theme).forEach(([k, v]) => {
+  const map = {bg:'--bg',card:'--card',primary:'--primary',deep:'--deep',soft:'--soft',gold:'--gold',ink:'--ink',inkSoft:'--ink-soft'};
+  document.documentElement.style.setProperty(map[k], v);
+});
+
+/* 初始化页面文案 */
+function initText() {
+  const b = CONFIG.brand;
+  const set = (id, html) => document.getElementById(id).innerHTML = html;
+  set('landEyebrow', b.eyebrow);
+  set('landTitle', b.title);
+  set('landSub', b.subtitle);
+  set('landCta', b.cta);
+  set('landFoot', b.foot);
+  document.getElementById('landCta').onclick = () => go('upload');
+  set('landWall', CONFIG.wall.map(w => `<div class="mini"><div class="m-score">${w.score}</div><div class="m-tag">${w.tag}</div></div>`).join(''));
+  document.getElementById('uploadHead').textContent = b.uploadHead;
+  document.getElementById('uploadTitle').textContent = b.uploadTitle;
+  document.getElementById('uploadSub').textContent = b.uploadSub;
+  document.getElementById('quizPrev').textContent = b.quizPrev;
+  document.getElementById('quizNext').textContent = b.quizNext;
+  document.getElementById('privacyText').innerHTML = b.privacyText;
+  document.getElementById('privacyDetail').innerHTML = b.privacyDetail.map(r =>
+    `<div class="row"><h4>${r[0]}</h4><p>${r[1]}</p></div>`
+  ).join('');
+  document.getElementById('uploadStart').textContent = b.quizFinish;
+  document.getElementById('uploadFoot').innerHTML = b.uploadFoot;
+  document.getElementById('loadFish').textContent = b.loadFish;
+  document.getElementById('loadTitle').textContent = b.loadTitle;
+  document.getElementById('loadDesc').textContent = b.loadDesc;
+  document.getElementById('resultHead').textContent = b.resultHead;
+  document.getElementById('rcTop').textContent = b.reportTitle;
+  document.getElementById('resultFoot').innerHTML = b.resultFoot;
+}
+
+/* ============================================================
+   结果生成：本地模拟。接真实 AI 时替换此函数即可。
+   返回结构：{scores:[], total, persona, quote, pct, share}
+   ============================================================ */
+function hash(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) { h = ((h << 5) - h + str.charCodeAt(i)) | 0; }
+  return Math.abs(h);
+}
+
+/* 根据答题绑定的 RIASEC 字母，累计得出主导型与六维倾向 */
+function calcRiasec(answers) {
+  const tally = { R:0, I:0, A:0, S:0, E:0, C:0 };
+  CONFIG.questions.forEach((q, i) => {
+    const pick = answers[i];
+    if (pick !== undefined && q.tags && q.tags[pick]) tally[q.tags[pick]]++;
+  });
+  const h = hash(JSON.stringify(answers));
+  const axes = CONFIG.riasecAxes;
+  // 六维占比（用于雷达条展示）
+  const sum = Object.values(tally).reduce((a, b) => a + b, 0);
+  const percents = axes.map((axis, i) => {
+    let v = tally[axis.code];
+    if (sum === 0) v = 1 + (h + i) % 3;
+    const base = sum === 0 ? 6 : sum;
+    return Math.round(v / base * 100);
+  });
+  // 主导型：取占比最高者，平分时用 h 决定
+  let best = 0;
+  for (let i = 1; i < axes.length; i++) {
+    if (percents[i] > percents[best] || (percents[i] === percents[best] && (h + i) % 2 === 0)) best = i;
+  }
+  const code = axes[best].code;
+  const info = CONFIG.riasecTypes[code];
+  // 次主导型（第二高），用于"辅型"展示增加专业感
+  let second = 0;
+  for (let i = 1; i < axes.length; i++) {
+    if (i !== best && percents[i] > percents[second]) second = i;
+  }
+  // 行业缘分指数：由主导型倾向强度 + 答题完整度决定，不是随机分
+  const answered = Object.keys(answers).filter(k => answers[k] !== undefined).length;
+  const completeness = answered / CONFIG.questions.length;
+  const dominantStrength = percents[best];
+  const affinity = Math.min(99, Math.max(82,
+    Math.round(74 + dominantStrength * 0.16 + completeness * 6 + (h % 4))
+  ));
+  const affinityNote = dominantStrength >= 40
+    ? '你的兴趣信号很集中，行业对你的呼唤也很响亮。'
+    : '你的兴趣面很宽，多条赛道都在向你招手。';
+  return {
+    code, name: info.name, industry: info.industry, keywords: info.keywords,
+    rarity: info.rarity, line: info.line, percents,
+    second: axes[second].code, secondName: axes[second].name,
+    affinity, affinityNote
+  };
+}
+
+function buildLocalResult(seed, answers) {
+  const h = hash(seed || CONFIG.brand.name + Date.now());
+  const [lo, hi] = CONFIG.scoreRange;
+  const span = hi - lo + 1;
+  const scores = CONFIG.dimensions.map((_, i) => lo + ((h + i * 17) % span));
+  const total = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+  const p = CONFIG.personas[h % CONFIG.personas.length];
+  const pct = 1 + (h % 18);
+  const riasec = calcRiasec(answers || {});
+  const share = CONFIG.brand.shareLbl
+    .replace('{total}', total).replace('{persona}', p.name)
+    .replace('{quote}', p.line).replace('{mbti}', riasec.code)
+    .replace('{mbtiName}', riasec.name).replace('{industry}', riasec.industry)
+    .replace('{affinity}', riasec.affinity);
+  return { scores, total, persona:p.name, quote:p.line, pct, riasec, share };
+}
+async function generateResult(seed, answers) {
+  if (CONFIG.apiEndpoint) {
+    const r = await fetch(CONFIG.apiEndpoint, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ input: seed, answers: answers })
+    });
+    if (!r.ok) throw new Error('AI 服务暂时不可用');
+    return await r.json();
+  }
+  return buildLocalResult(seed, answers);
+}
+
+/* ============================================================
+   页面交互（复用时无需改动）
+   ============================================================ */
+const pages = { landing:'pageLanding', upload:'pageUpload', loading:'pageLoading', result:'pageResult' };
+let current = 'landing', result = null;
+
+/* 答题状态 */
+let quizIndex = 0;
+let quizAnswers = {};
+
+function go(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(pages[name]).classList.add('active');
+  current = name;
+  window.scrollTo(0, 0);
+}
+function renderQuiz() {
+  const qs = CONFIG.questions;
+  const q = qs[quizIndex];
+  const isLast = quizIndex === qs.length - 1;
+  document.getElementById('quizNum').textContent = `第 ${quizIndex + 1} / ${qs.length} 题`;
+  document.getElementById('quizFill').style.width = `${(quizIndex / qs.length) * 100}%`;
+  document.getElementById('quizQuestion').innerHTML = `<span class="qidx">Q${quizIndex + 1}</span>${q.title}`;
+  document.getElementById('quizOptions').innerHTML = q.options.map((opt, i) =>
+    `<div class="opt ${quizAnswers[quizIndex] === i ? 'on' : ''}" onclick="pickAnswer(${i})"><span class="dot"></span><span>${opt}</span></div>`
+  ).join('');
+  document.getElementById('quizPrev').style.visibility = quizIndex > 0 ? 'visible' : 'hidden';
+  document.getElementById('quizNext').textContent = isLast ? '' : CONFIG.brand.quizNext;
+  document.getElementById('quizNext').style.visibility = isLast ? 'hidden' : 'visible';
+  document.getElementById('uploadStart').style.display = isLast ? 'block' : 'none';
+}
+function openPrivacy() { document.getElementById('privacyModal').classList.add('on'); }
+function closePrivacy() { document.getElementById('privacyModal').classList.remove('on'); }
+
+function privacyAgreed() {
+  if (document.getElementById('privacyCheck').checked) return true;
+  document.getElementById('privacyBox').classList.add('warn');
+  setTimeout(() => document.getElementById('privacyBox').classList.remove('warn'), 1200);
+  toast(CONFIG.brand.privacyWarn);
+  return false;
+}
+
+function pickAnswer(i) {
+  if (!privacyAgreed()) return;
+  quizAnswers[quizIndex] = i;
+  renderQuiz();
+  if (quizIndex < CONFIG.questions.length - 1) {
+    setTimeout(() => { quizIndex++; renderQuiz(); }, 220);
+  }
+}
+document.getElementById('quizPrev').onclick = () => {
+  if (quizIndex > 0) { quizIndex--; renderQuiz(); }
+};
+document.getElementById('quizNext').onclick = () => {
+  if (quizIndex < CONFIG.questions.length - 1) { quizIndex++; renderQuiz(); }
+};
+document.getElementById('uploadStart').onclick = () => {
+  if (privacyAgreed()) { document.getElementById('quizFill').style.width = '100%'; startTest(); }
+};
+
+function startTest() {
+  if (!privacyAgreed()) return;
+  // 把每题答案拼成种子，保证不同选择得到不同报告
+  const seed = CONFIG.questions.map((_, i) => quizAnswers[i] === undefined ? 'x' : quizAnswers[i]).join('-');
+  go('loading');
+  const fill = document.getElementById('loadFill');
+  fill.style.width = '0%';
+  let p = 0;
+  const timer = setInterval(() => {
+    p += 8 + Math.random() * 14;
+    fill.style.width = Math.min(100, p) + '%';
+  }, 280);
+  setTimeout(async () => {
+    try {
+      clearInterval(timer);
+      fill.style.width = '100%';
+      // 优先走 Supabase 后端，失败自动降级到本地计算
+      const answersArr = CONFIG.questions.map((_, i) => quizAnswers[i] === undefined ? null : quizAnswers[i]);
+      result = await QuizClient.generateReport(answersArr, () => buildLocalResult(seed, quizAnswers));
+      renderResult();
+      go('result');
+    } catch (err) {
+      toast('生成失败，请重试');
+      go('upload');
+    }
+  }, 2200);
+}
+
+function renderResult() {
+  document.getElementById('rcScore').innerHTML = result.riasec.affinity + '<span>/100</span>';
+  document.getElementById('rcPersona').textContent = result.persona;
+  document.getElementById('rcPct').textContent = CONFIG.brand.pctPrefix + result.pct + '%';
+  document.getElementById('rcQuote').textContent = '“' + result.quote + '”';
+  document.getElementById('rcShare').textContent = result.share;
+  // 行业缘分指数
+  document.getElementById('afScore').textContent = result.riasec.affinity;
+  document.getElementById('afNote').textContent = result.riasec.affinityNote;
+  setTimeout(() => { document.getElementById('afFill').style.width = result.riasec.affinity + '%'; }, 80);
+  // 行业本命卡
+  const m = result.riasec;
+  document.getElementById('mbCode').textContent = m.code + ' 型';
+  document.getElementById('mbName').textContent = '「' + m.name + '」';
+  document.getElementById('mbCaption').textContent = m.rarity + ' · ' + m.industry + ' · 辅型 ' + m.second + ' ' + m.secondName;
+  document.getElementById('mbTags').innerHTML = m.keywords.map(k => `<span>${k}</span>`).join('');
+  document.getElementById('mbDims').innerHTML = CONFIG.riasecAxes.map((axis, i) =>
+    `<div class="md"><div class="md-lab"><span>${axis.code} ${axis.name}</span><span>${m.percents[i]}%</span></div><div class="md-track"><div class="md-fill" data-w="${m.percents[i]}"></div></div></div>`
+  ).join('');
+  setTimeout(() => {
+    document.querySelectorAll('#mbDims .md-fill').forEach(el => { el.style.width = el.dataset.w + '%'; });
+  }, 60);
+  document.getElementById('rcBars').innerHTML = CONFIG.dimensions.map((n, i) =>
+    `<div class="bar"><div class="lab"><span>${n}</span><span>${result.scores[i]}</span></div><div class="track"><div class="fill" data-w="${result.scores[i]}"></div></div></div>`
+  ).join('');
+  setTimeout(() => {
+    document.querySelectorAll('#rcBars .fill').forEach((el, i) => {
+      setTimeout(() => { el.style.width = result.scores[i] + '%'; }, i * 90);
+    });
+  }, 60);
+}
+
+function copyText() {
+  if (navigator.clipboard) navigator.clipboard.writeText(result.share).then(() => toast('已复制，去粘贴分享吧'));
+  else toast('请长按文案手动复制');
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('on');
+  setTimeout(() => el.classList.remove('on'), 1800);
+}
+function openShare() { if (window.QuizClient) QuizClient.trackShare(); drawPoster(); document.getElementById('shareModal').classList.add('on'); }
+function closeShare() { document.getElementById('shareModal').classList.remove('on'); }
+
+function drawPoster() {
+  const c = document.getElementById('poster'), x = c.getContext('2d');
+  const t = CONFIG.theme;
+  x.fillStyle = t.bg; x.fillRect(0, 0, 750, 1334);
+  x.fillStyle = t.soft; x.fillRect(0, 0, 750, 420);
+  x.textAlign = 'center';
+  x.fillStyle = t.deep; x.font = 'bold 24px sans-serif';
+  x.fillText(CONFIG.brand.name, 375, 90);
+  const m = result.riasec;
+  x.fillStyle = t.primary; x.font = 'bold 130px sans-serif';
+  x.fillText(String(m.affinity), 375, 255);
+  x.fillStyle = t.deep; x.font = 'bold 26px sans-serif';
+  x.fillText('行业缘分指数', 375, 300);
+  x.fillStyle = t.primary; x.font = 'bold 40px sans-serif';
+  x.fillText(m.code + ' 型 · ' + m.name, 375, 360);
+  x.fillStyle = t.gold; x.font = 'bold 26px sans-serif';
+  x.fillText('[' + m.rarity + '] 本命行业：' + m.industry, 375, 400);
+  x.fillStyle = t.deep; x.font = '20px sans-serif';
+  x.fillText('天赋：' + m.keywords.join(' · '), 375, 436);
+
+  x.textAlign = 'left';
+  CONFIG.dimensions.forEach((n, i) => {
+    const y = 474 + i * 78;
+    x.fillStyle = t.deep; x.font = '23px sans-serif'; x.fillText(n, 80, y);
+    x.fillStyle = t.primary; x.font = 'bold 25px sans-serif'; x.fillText(String(result.scores[i]), 640, y);
+    x.fillStyle = '#C3D6F2'; x.fillRect(80, y + 14, 590, 12);
+    x.fillStyle = t.primary;
+    x.beginPath(); x.roundRect(80, y + 14, 590 * result.scores[i] / 100, 12, 6); x.fill();
+  });
+  x.fillStyle = '#FFFFFF';
+  x.beginPath(); x.roundRect(70, 960, 610, 160, 20); x.fill();
+  x.fillStyle = t.deep; x.font = '25px sans-serif';
+  wrapText(x, result.quote, 375, 1010, 560, 40);
+  x.fillStyle = t.deep; x.font = 'bold 28px sans-serif'; x.textAlign = 'center';
+  x.fillText('扫码抽取你的本命行业', 375, 1210);
+  x.fillStyle = t.primary; x.fillRect(320, 1230, 110, 110);
+  x.fillStyle = '#fff'; x.font = 'bold 22px sans-serif'; x.textAlign = 'center';
+  x.fillText('扫码', 375, 1295);
+}
+function wrapText(ctx, text, x, y, maxW, lh) {
+  let line = '';
+  for (const ch of text) {
+    if (ctx.measureText(line + ch).width > maxW) { ctx.fillText(line, x, y); line = ch; y += lh; }
+    else line += ch;
+  }
+  ctx.fillText(line, x, y);
+}
+function downloadPoster() {
+  const a = document.createElement('a');
+  a.download = CONFIG.brand.name + '-报告.png';
+  a.href = document.getElementById('poster').toDataURL('image/png');
+  a.click();
+  toast('海报已保存');
+}
+
+initText();
+renderQuiz();
+</script>
+</body>
+</html>
