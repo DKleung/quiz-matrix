@@ -44,6 +44,13 @@
   .info b { display: block; font-size: 16px; margin-bottom: 4px; }
   .info span { font-size: 12px; color: #9a8068; line-height: 1.5; }
   .arrow { color: #d2691e; font-size: 20px; flex: 0 0 auto; }
+  .claim-tip {
+    background: #fff; border: 1.5px solid #f0d6c2; border-radius: 14px;
+    padding: 14px 18px; margin-bottom: 16px; font-size: 13px; line-height: 1.7;
+    color: #8a6c54;
+  }
+  .claim-tip b { color: #e8661f; }
+  .claim-tip a { color: #e8661f; font-weight: 700; text-decoration: none; }
   .foot { text-align: center; font-size: 11px; color: #b09a86; margin-top: 24px; line-height: 1.8; }
 </style>
 </head>
@@ -53,6 +60,11 @@
     <span class="eyebrow">AI 趣味测评集合</span>
     <h1>测测你的<span class="hl">隐藏人设</span></h1>
     <p class="sub">几道奇怪的小问题，3 秒出结果。<br>准不准不重要，被夸到就很开心。</p>
+  </div>
+
+  <div class="claim-tip" id="claimTip" style="display:none">
+    已识别你的专属链接。开始测试前，先<a id="claimLink" href="#">领取专属密码 →</a><br>
+    拿到密码后再选下面的测试，粘贴密码即可进入。
   </div>
 
   <a class="card" href="assessment-template.html">
@@ -78,6 +90,9 @@
 (function () {
   var k = new URLSearchParams(location.search).get('k');
   if (!k) return;
+  // 老的 CSV 链接是首页地址，这里引导去领码页取密码
+  document.getElementById('claimTip').style.display = 'block';
+  document.getElementById('claimLink').href = 'claim.html?k=' + encodeURIComponent(k);
   document.querySelectorAll('a.card').forEach(function (a) {
     var u = new URL(a.getAttribute('href'), location.href);
     u.searchParams.set('k', k);
