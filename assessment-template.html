@@ -2,7 +2,7 @@
 <!--
   可复用 AI 测评 H5 模板 v1.0
   ============================================================
-  默认配置：Offer 锦鲤体质鉴定所（开箱即用，可直接运行）
+  默认配置：趣味人设测评（开箱即用，可直接运行）
 
   如何复用成另一个测评产品：
   1. 只改下面 <script> 顶部的 CONFIG 对象，页面结构/交互/海报无需改动。
@@ -235,7 +235,7 @@
   <div class="gate on" id="accessGate">
     <div class="gate-card">
       <h3>输入专属密码</h3>
-      <p>这是限量测试，请使用发放给你的密码进入。<br>每个密码可完成 3 次测试。</p>
+      <p>这是限量测试，请使用发放给你的密码进入。<br>每个密码可完成 5 次测试。</p>
       <input id="gateToken" type="text" placeholder="访问码（链接中已带，可留空）" autocomplete="off">
       <input id="gatePassword" type="password" placeholder="请输入专属密码" autocomplete="off">
       <div class="err" id="gateErr"></div>
@@ -268,7 +268,7 @@ const CONFIG = {
     title: '你的<span class="hl">锦鲤浓度</span><br>和隐藏人设是？',
     subtitle: '回答几道奇怪的小问题，3 秒测出你的隐藏人设。<br>准不准不重要，被夸到就很开心。',
     cta: '免费测测我的隐藏人设 →',
-    foot: '已有 12,836 人测过 · 92% 表示被夸到了<br>娱乐向玄学测试，结果仅供娱乐',
+    foot: '已有 12,836 人测过 · 92% 表示被夸到了<br>娱乐向趣味心理测试，结果仅供娱乐',
     uploadHead: '回答问题',
     uploadTitle: '先玩个小游戏',
     uploadSub: '5 道情景选择题，凭第一直觉选就好。',
@@ -289,10 +289,10 @@ const CONFIG = {
     uploadFoot: '答题数据将经 Supabase 处理并存储于境外，详见《隐私说明》',
     loadFish: '🐟',
     loadTitle: '锦鲤正在翻你的答案牌…',
-    loadDesc: '隐藏人设 × 五维转运分析中，马上就好',
+    loadDesc: '隐藏人设 × 五维趣味分析中，马上就好',
     resultHead: '鉴定结果',
     reportTitle: 'OFFER 锦鲤体质 × 隐藏人设鉴定报告',
-    resultFoot: '转发这个锦鲤，三天内有面试电话 🍀',
+    resultFoot: '把这份趣味结果分享给朋友，看看谁最像你 🍀',
     shareLbl: '我的锦鲤浓度 {total}｜隐藏人设是「{mbtiName}」（代码 {mbti}），AI 说我是「{persona}」——{quote} 来测测你是不是天选打工人',
     pctPrefix: '锦鲤浓度 TOP ',
     mbCaption: '你的隐藏人设 · 代码 {mbti}'
@@ -305,13 +305,13 @@ const CONFIG = {
   personas: [
     { name:'天选被捞体质', line:'不是你去追 offer，是 offer 在找你。' },
     { name:'松弛感天花板', line:'面试当天的你，自带让人想给高分的磁场。' },
-    { name:'暗藏锦鲤命', line:'你的好运不声张，但总在关键时刻出现。' },
+    { name:'暗藏锦鲤体质', line:'你的好运不声张，但总在关键时刻出现。' },
     { name:'被翻牌体质', line:'你的简历有一种让 HR 想多看两秒的魔力。' },
     { name:'稳赢慢热型', line:'越是到最后关头，你越稳得住。' },
     { name:'行业偏爱型', line:'你身上有一种被行业需要的气质。' }
   ],
-  wall: [ {score:96, tag:'ENFP · 天选被捞'}, {score:91, tag:'INTJ · 松弛感天花板'}, {score:88, tag:'INFJ · 暗藏锦鲤命'} ],
-  // 题目风格切换：改 activeSet 为 campus / mystic / office 即可换一套
+  wall: [ {score:96, tag:'ENFP · 天选被捞'}, {score:91, tag:'INTJ · 松弛感天花板'}, {score:88, tag:'INFJ · 暗藏锦鲤体质'} ],
+  // 题目风格切换：改 activeSet 为 campus / office 即可换一套
   // 每套 5 题，每题 4 选项各绑定一对倾向字母，四维均衡
   activeSet: 'campus',
   questionSets: {
@@ -322,14 +322,6 @@ const CONFIG = {
       { title: '群里有人发了个冷笑话，没人回，你会？', options: ['立刻回一个"哈哈哈哈"救场', '默默点个赞，深藏功与名', '开始分析这个笑话哪里好笑', '已读，然后忘了'], tags: ['E', 'I', 'T', 'P'] },
       { title: '赶 ddl 前一晚，你的桌面状态是？', options: ['文件按"最终版/最终版2/真的最终版"排好', '什么都在桌面，靠图标认命', '先整理桌面，整理完不想写了', '浏览器开着八个标签页，灵感靠刷新'], tags: ['J', 'P', 'J', 'N'] },
       { title: '如果突然有个人说"你适合做XX"，你第一反应？', options: ['真的吗？那我马上试试！', '先谢谢你，但我再想想', '你是怎么看出来的？说说理由', '适合就好，不用告诉我具体啥'], tags: ['E', 'I', 'T', 'F'] }
-    ],
-    // 风格二：玄学转运梗
-    mystic: [
-      { title: '抽到一支上上签，写的是"静待时机"，你会？', options: ['立刻发朋友圈：我要转运了！', '偷偷收藏，谁也不告诉', '心想：那我先安居，等时机来', '反复琢磨这签到底啥意思'], tags: ['E', 'I', 'J', 'N'] },
-      { title: '朋友说今天宜面试、忌拖延，你？', options: ['好好好，那就今天投简历！', '嘴上说着迷信，还是照做了', '先查查这黄历是谁写的', '管它呢，我随缘投'], tags: ['E', 'F', 'T', 'P'] },
-      { title: '如果转运仪式只能选一个，你选？', options: ['转发锦鲤并@三个好友', '戴那串一直没摘的旧手链', '把简历文件名改成"一定上岸"', '什么都不做，相信直觉'], tags: ['E', 'S', 'J', 'N'] },
-      { title: '占卜说你本月贵人运旺，你会？', options: ['主动约人喝咖啡，多聊几句', '等着贵人自己出现吧', '想想贵人可能藏在哪', '先把名片准备好再说'], tags: ['E', 'I', 'N', 'J'] },
-      { title: '看到"水逆结束"的推送，你的第一反应？', options: ['太好了！转发庆祝一下', '终于等到这天', '水逆到底怎么算的', '无所谓，日子照过'], tags: ['E', 'F', 'T', 'P'] }
     ],
     // 风格三：社恐打工梗
     office: [
@@ -570,7 +562,7 @@ function startTest() {
       go('result');
     } catch (err) {
       if (err && err.code === 'ACCESS_DENIED') {
-        toast(err.reason === 'limit_reached' ? '3 次机会已用完' : '访问已失效，请重新验证');
+        toast(err.reason === 'limit_reached' ? '5 次机会已用完' : '访问已失效，请重新验证');
         document.getElementById('accessGate').classList.add('on');
       } else {
         toast('生成失败，请重试');
@@ -718,7 +710,7 @@ renderQuiz();
       const r = await QuizClient.verifyAccess(token, password);
       if (!r.ok) {
         err.textContent = r.reason === 'limit_reached'
-          ? '这个密码的 3 次机会已用完'
+          ? '这个密码的 5 次机会已用完'
           : r.reason === 'disabled' ? '该密码已停用' : '访问码或密码不正确';
         return;
       }
