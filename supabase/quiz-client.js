@@ -4,17 +4,23 @@
  * 所有测评 HTML 共用这个脚本，新增测评产品时无需改动本文件。
  *
  * 使用方式（在每个 HTML 里）：
- *   1. <head> 引入 SDK 和本脚本
- *   2. 定义 window.QUIZ_CONFIG（含 supabaseUrl / supabaseAnonKey / productId / mode）
- *   3. 页面加载时调用 QuizClient.verifyAccess(token, password) 解锁
- *   4. 生成报告：await QuizClient.generateReport(answers, localFallback)
- *   5. 分享埋点：trackShare()
+ *   1. <head> 引入 SDK 和本脚本：
+ *      <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+ *      <script src="./supabase/quiz-client.js"></script>
+ *   2. 定义全局配置（在调用前）：
+ *      window.QUIZ_CONFIG = {
+ *        supabaseUrl: 'https://xxx.supabase.co',   // 留空 = 本地降级模式
+ *        supabaseAnonKey: 'eyJ...',                 // 留空 = 本地降级模式
+ *        productId: 'jinli',                        // 产品唯一标识
+ *        mode: 'mbti',                              // 'mbti' | 'riasec'
+ *      };
+ *   3. 生成报告：await generateReport(answers, localFallback)
+ *   4. 分享埋点：trackShare()  （在 openShare 里调用）
  *
- * 访问凭证：
- *   - 链接带 ?k=TOKEN，密码由发放者单独发给用户
- *   - 凭证存在 sessionStorage，仅当前标签页有效
- *   - 次数由服务端原子扣减；次数耗尽时 generateReport 抛出 ACCESS_DENIED，
- *     绝不会降级到本地计算（否则限制可被绕过）
+ * 设计要点：
+ *   - supabaseUrl/AnonKey 留空时自动降级到本地计算，原型可直接打开体验
+ *   - 后端不可达时也自动降级，用户永远不会被卡在加载页
+ *   - session_id 存 localStorage，刷新不丢
  */
 
 (function (global) {
@@ -36,71 +42,25 @@
     return id
   }
 
-  function accessKey(productId) {
-    return 'quiz_access_' + (productId || getConfig().productId || 'default')
-  }
-
-  function getAccess(productId) {
-    try {
-      const raw = sessionStorage.getItem(accessKey(productId))
-      return raw ? JSON.parse(raw) : null
-    } catch (e) {
-      return null
-    }
-  }
-
-  function saveAccess(productId, token, password) {
-    try {
-      sessionStorage.setItem(accessKey(productId), JSON.stringify({ token, password }))
-    } catch (e) { /* 隐私模式下不可用 */ }
-  }
-
-  function clearAccess(productId) {
-    try { sessionStorage.removeItem(accessKey(productId)) } catch (e) { /* ignore */ }
-  }
-
   function client() {
     const cfg = getConfig()
     if (!cfg.supabaseUrl || !cfg.supabaseAnonKey || !global.supabase) return null
     return global.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey)
   }
 
-  /** 校验访问凭证（只读，不扣次） */
-  async function verifyAccess(token, password) {
-    const sb = client()
-    if (!sb) return { ok: false, reason: 'unavailable' }
-    try {
-      const { data, error } = await sb.functions.invoke('verify-access', {
-        body: { token: String(token || '').trim(), password: String(password || '') },
-      })
-      if (error) throw error
-      return data || { ok: false, reason: 'invalid' }
-    } catch (err) {
-      console.warn('[quiz-client] 凭证验证失败：', err)
-      return { ok: false, reason: 'error' }
-    }
-  }
-
   /**
    * 生成报告：优先走 Supabase Edge Function，失败自动降级到本地函数
-   * 唯一例外：访问凭证错误/次数耗尽时抛 ACCESS_DENIED，绝不降级
+   * @param {number[]} answers 各题答案索引
+   * @param {Function} localFallback 本地计算函数 () => result
+   * @returns {Promise<object>} 报告结果
    */
   async function generateReport(answers, localFallback) {
-    const cfg = getConfig()
-    const access = getAccess(cfg.productId || 'default')
-
-    if (cfg.requireAccess !== false && (!access || !access.token || !access.password)) {
-      const e = new Error('access required')
-      e.code = 'ACCESS_DENIED'
-      e.reason = 'missing'
-      throw e
-    }
-
     const sb = client()
     if (!sb) return localFallback()
 
     try {
-      // 从页面的 CONFIG 取测评配置：兼容 const 声明与 window.CONFIG 两种写法
+      const cfg = getConfig()
+      // 从页面的 CONFIG 取测评配置：兼容 const 声明（全局词法作用域，不挂 window）与 window.CONFIG 两种写法
       const quiz = global.CONFIG || (typeof CONFIG !== 'undefined' ? CONFIG : {})
       const engineConfig = {
         mode: cfg.mode || 'mbti',
@@ -118,21 +78,12 @@
           session_id: getSessionId(),
           answers: answers,
           config: engineConfig,
-          access_token: access ? access.token : '',
-          access_password: access ? access.password : '',
         },
       })
       if (error) throw error
-      if (data && data.accessError) {
-        const e = new Error('access denied')
-        e.code = 'ACCESS_DENIED'
-        e.reason = data.accessError
-        throw e
-      }
       if (!data || !data.total) throw new Error('empty result')
       return data
     } catch (err) {
-      if (err && err.code === 'ACCESS_DENIED') throw err
       console.warn('[quiz-client] 后端不可用，降级到本地计算：', err)
       return localFallback()
     }
@@ -155,13 +106,5 @@
     }
   }
 
-  global.QuizClient = {
-    generateReport,
-    trackShare,
-    verifyAccess,
-    getAccess,
-    saveAccess,
-    clearAccess,
-    getSessionId,
-  }
-})(window)
+  global.QuizClient = { generateReport, trackShare, getSessionId }
+})(window);
