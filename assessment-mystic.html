@@ -147,7 +147,7 @@
 <div id="phone">
 
   <section class="page active" id="pageLanding">
-    <div class="topbar"><span>9:41</span><span>●●● ▰</span></div>
+    <div class="topbar"><span id="localClock"></span><span>●●● ▰</span></div>
     <div class="eyebrow" id="landEyebrow"></div>
     <h1 id="landTitle"></h1>
     <p class="sub" id="landSub"></p>
@@ -661,6 +661,18 @@ CONFIG.questions = CONFIG.questionSets[CONFIG.activeSet] || CONFIG.questionSets.
 
 initText();
 renderQuiz();
+</script>
+<script>
+(function () {
+  var el = document.getElementById('localClock');
+  if (!el) return;
+  function tick() {
+    var d = new Date();
+    el.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  tick();
+  setInterval(tick, 15000);
+})();
 </script>
 </body>
 </html>
