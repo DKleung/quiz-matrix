@@ -144,16 +144,6 @@
   .toast { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); background: rgba(61,43,31,.9); color: #fff; padding: 10px 18px; border-radius: 99px; font-size: 13px; display: none; z-index: 30; }
   .toast.on { display: block; animation: fade .2s; }
   .hidden-input { display: none; }
-  .gate { display: none; position: absolute; inset: 0; background: rgba(61,43,31,.96); z-index: 40; align-items: center; justify-content: center; padding: 28px; }
-  .gate.on { display: flex; }
-  .gate-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px 20px; width: 100%; text-align: center; }
-  .gate-card h3 { margin: 0 0 8px; font-size: 17px; color: var(--deep); }
-  .gate-card p { margin: 0 0 18px; font-size: 12px; color: var(--ink-soft); line-height: 1.7; }
-  .gate-card input { width: 100%; box-sizing: border-box; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 12px; font-size: 14px; margin-bottom: 10px; color: var(--deep); }
-  .gate-pwd { position: relative; }
-  .gate-pwd input { padding-right: 62px; margin-bottom: 0; letter-spacing: 1px; }
-  .gate-eye { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: none; background: transparent; color: #e8661f; font-size: 12px; font-weight: 700; cursor: pointer; padding: 8px; }
-  .gate-card .err { color: #c0392b; font-size: 12px; min-height: 18px; margin: 2px 0 8px; }
 </style>
 </head>
 <body>
@@ -244,18 +234,6 @@
     </div>
   </div>
 
-  <div class="gate on" id="accessGate">
-    <div class="gate-card">
-      <h3>输入专属密码</h3>
-      <p>专属入口已随链接打开，这里只需粘贴密码。<br>每个密码可完成 5 次测试。</p>
-      <div class="gate-pwd">
-        <input id="gatePassword" type="password" placeholder="粘贴专属密码" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button type="button" class="gate-eye" id="gateEye" aria-label="显示或隐藏密码">显示</button>
-      </div>
-      <div class="err" id="gateErr"></div>
-      <button class="btn" id="gateBtn">验证并进入</button>
-    </div>
-  </div>
   <div class="toast" id="toast"></div>
 </div>
 
@@ -272,7 +250,6 @@ window.QUIZ_CONFIG = {
   supabaseAnonKey: 'sb_publishable_1Qg6sFQLkXC17YQGx6kEyA_CDP-g1Ym',
   productId: 'industry-destiny',
   mode: 'riasec',
-  requireAccess: true,
 };
 
 const CONFIG = {
@@ -555,12 +532,7 @@ function startTest() {
       renderResult();
       go('result');
     } catch (err) {
-      if (err && err.code === 'ACCESS_DENIED') {
-        toast(err.reason === 'limit_reached' ? '5 次机会已用完' : '访问已失效，请重新验证');
-        document.getElementById('accessGate').classList.add('on');
-      } else {
-        toast('生成失败，请重试');
-      }
+      toast('生成失败，请重试');
       go('upload');
     }
   }, 2200);
@@ -668,65 +640,6 @@ function downloadPoster() {
 initText();
 renderQuiz();
 
-// 访问密码门：入口链接带 ?k=TOKEN，密码由用户粘贴；校验由服务端完成
-(function initAccessGate() {
-  const cfg = window.QUIZ_CONFIG || {};
-  if (cfg.requireAccess === false) return;
-  const productId = cfg.productId || 'default';
-  const gate = document.getElementById('accessGate');
-  const pwInput = document.getElementById('gatePassword');
-  const eye = document.getElementById('gateEye');
-  const err = document.getElementById('gateErr');
-  const btn = document.getElementById('gateBtn');
-  if (!gate || !window.QuizClient) return;
-
-  // 密码显示 / 隐藏
-  if (eye && pwInput) {
-    eye.onclick = () => {
-      const show = pwInput.type === 'password';
-      pwInput.type = show ? 'text' : 'password';
-      eye.textContent = show ? '隐藏' : '显示';
-      pwInput.focus();
-    };
-  }
-
-  const params = new URLSearchParams(location.search);
-  const urlToken = (params.get('k') || '').trim();
-  const cached = QuizClient.getAccess(productId);
-  if (cached && cached.token && (!urlToken || cached.token === urlToken)) {
-    gate.classList.remove('on');
-    return;
-  }
-  if (urlToken && cached && cached.token !== urlToken) QuizClient.clearAccess(productId);
-  if (!urlToken) {
-    err.textContent = '专属入口缺失，请从领码页重新打开测评链接';
-    btn.disabled = true;
-    return;
-  }
-
-  btn.onclick = async () => {
-    const password = pwInput.value;
-    err.textContent = '';
-    if (!password) { err.textContent = '请粘贴专属密码'; return; }
-    btn.disabled = true; btn.textContent = '验证中…';
-    try {
-      const r = await QuizClient.verifyAccess(urlToken, password);
-      if (!r.ok) {
-        err.textContent = r.reason === 'limit_reached'
-          ? '这个密码的 5 次机会已用完'
-          : r.reason === 'disabled' ? '该密码已停用' : '密码不正确，请检查后重试';
-        return;
-      }
-      QuizClient.saveAccess(productId, urlToken, password);
-      gate.classList.remove('on');
-    } catch (e) {
-      err.textContent = '验证失败，请稍后重试';
-    } finally {
-      btn.disabled = false; btn.textContent = '验证并进入';
-    }
-  };
-  pwInput.addEventListener('keydown', e => { if (e.key === 'Enter') btn.click(); });
-})();
 </script>
 <script>
 (function () {
