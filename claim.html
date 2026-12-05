@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>领取你的专属测评码</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #fff6ef 0%, #ffe8d6 50%, #ffd9c0 100%);
+    color: #3a2b22;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px 16px;
+  }
+  .wrap { width: 100%; max-width: 420px; }
+  .topbar {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; font-weight: 600; color: #8a6c54;
+    padding: 0 6px 16px;
+  }
+  .card {
+    background: #fff; border-radius: 22px; padding: 28px 24px;
+    box-shadow: 0 10px 34px rgba(180,100,40,.12);
+  }
+  .eyebrow {
+    display: inline-block; font-size: 11px; letter-spacing: 2px; font-weight: 700;
+    color: #d2691e; background: #fff0e4; padding: 5px 12px; border-radius: 20px;
+    margin-bottom: 14px;
+  }
+  h1 { font-size: 24px; line-height: 1.35; margin-bottom: 8px; }
+  h1 .hl { color: #e8661f; }
+  .sub { font-size: 13px; color: #8a6c54; line-height: 1.7; margin-bottom: 22px; }
+  label { display: block; font-size: 13px; font-weight: 600; color: #6b4f3a; margin-bottom: 7px; }
+  input {
+    width: 100%; height: 46px; border: 1.5px solid #f0d6c2; border-radius: 12px;
+    padding: 0 14px; font-size: 15px; color: #3a2b22; background: #fffaf6;
+    outline: none; transition: border-color .2s;
+  }
+  input:focus { border-color: #e8661f; }
+  .field { margin-bottom: 16px; }
+  .hint { font-size: 11px; color: #b09a86; margin-top: 6px; }
+  button {
+    width: 100%; height: 48px; border: none; border-radius: 12px;
+    background: linear-gradient(135deg, #f08a3c, #e8661f);
+    color: #fff; font-size: 15px; font-weight: 700; letter-spacing: 1px;
+    cursor: pointer; transition: opacity .2s, transform .1s;
+    margin-top: 6px;
+  }
+  button:hover { opacity: .92; }
+  button:active { transform: scale(.99); }
+  button:disabled { opacity: .55; cursor: default; }
+  .msg { font-size: 13px; line-height: 1.6; margin-top: 14px; text-align: center; }
+  .msg.err { color: #c0392b; }
+  .result { display: none; margin-top: 22px; border-top: 1px dashed #f0d6c2; padding-top: 20px; }
+  .result.show { display: block; }
+  .ok-badge {
+    display: inline-block; font-size: 12px; font-weight: 700; color: #27864a;
+    background: #eaf7ee; padding: 5px 12px; border-radius: 20px; margin-bottom: 14px;
+  }
+  .cred {
+    background: #fffaf6; border: 1.5px solid #f0d6c2; border-radius: 12px;
+    padding: 14px 16px; margin-bottom: 12px;
+  }
+  .cred .k { font-size: 11px; color: #9a8068; margin-bottom: 5px; }
+  .cred .v { font-size: 14px; font-weight: 700; color: #3a2b22; word-break: break-all; line-height: 1.5; }
+  .steps { font-size: 12px; color: #8a6c54; line-height: 1.8; margin-top: 14px; }
+  .steps b { color: #e8661f; }
+  .foot { text-align: center; font-size: 11px; color: #b09a86; margin-top: 20px; line-height: 1.8; }
+  .toast {
+    position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%);
+    background: #3a2b22; color: #fff; font-size: 13px; padding: 10px 18px;
+    border-radius: 20px; opacity: 0; pointer-events: none; transition: opacity .25s;
+    z-index: 99;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar"><span id="localClock"></span><span>●●● ▰</span></div>
+  <div class="card">
+    <span class="eyebrow">专属测评码</span>
+    <h1>领取你的<span class="hl">专属入口</span></h1>
+    <p class="sub">输入你的小红书订单号，领取一份专属测评链接和密码。<br>一组码可测 3 次，别人拿到也用不了几次。</p>
+
+    <div class="field">
+      <label for="orderNo">小红书订单号</label>
+      <input id="orderNo" type="text" placeholder="在 小红书-我的订单 里查看" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="phoneSuffix">手机号后 4 位（选填，用于核对）</label>
+      <input id="phoneSuffix" type="text" placeholder="例如 1234" maxlength="4" autocomplete="off">
+      <div class="hint">同一订单号重复领取会返回同一组码，不会重复发放。</div>
+    </div>
+    <button id="claimBtn" type="button">领取专属码</button>
+    <div class="msg" id="msg"></div>
+
+    <div class="result" id="result">
+      <span class="ok-badge">领取成功</span>
+      <div class="cred">
+        <div class="k">测评入口（点击打开）</div>
+        <div class="v"><a id="linkOut" href="#" target="_blank" rel="noopener" style="color:#e8661f;text-decoration:none"></a></div>
+      </div>
+      <div class="cred">
+        <div class="k">访问密码</div>
+        <div class="v" id="pwdOut"></div>
+      </div>
+      <button id="copyBtn" type="button" style="background:#fff;color:#e8661f;border:1.5px solid #e8661f">复制入口 + 密码</button>
+      <div class="steps">
+        <b>怎么用：</b><br>
+        1. 点上面的链接（或复制到浏览器打开）<br>
+        2. 在密码框输入密码，即可开始答题<br>
+        3. 一组码共 3 次机会，用完即止
+      </div>
+    </div>
+  </div>
+  <p class="foot">娱乐向趣味测试，结果仅供娱乐<br>答题数据经 Supabase 处理并存储于境外</p>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  var FN_URL = 'https://ajhwslbdapuqrhkycdtu.supabase.co/functions/v1/claim-access';
+  var PUB_KEY = 'sb_publishable_1Qg6sFQLkXC17YQGx6kEyA_CDP-g1Ym';
+
+  var REASON = {
+    missing: '请填写订单号',
+    invalid_order: '订单号看起来不太对，请检查后重试',
+    out_of_stock: '暂时没有可用的码了，请联系卖家补货',
+    error: '领取失败，请稍后重试或联系卖家'
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var orderNo = $('orderNo'), phoneSuffix = $('phoneSuffix');
+  var btn = $('claimBtn'), msg = $('msg'), result = $('result');
+  var linkOut = $('linkOut'), pwdOut = $('pwdOut');
+
+  function toast(text) {
+    var t = $('toast');
+    t.textContent = text;
+    t.classList.add('show');
+    setTimeout(function () { t.classList.remove('show'); }, 1800);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast('已复制'); }, function () { fallbackCopy(text); });
+    } else { fallbackCopy(text); }
+  }
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('已复制'); } catch (e) { toast('复制失败，请手动复制'); }
+    document.body.removeChild(ta);
+  }
+
+  btn.addEventListener('click', function () {
+    var order = (orderNo.value || '').trim();
+    if (!order) { msg.className = 'msg err'; msg.textContent = '请先填写订单号'; return; }
+    btn.disabled = true; btn.textContent = '领取中…';
+    msg.className = 'msg'; msg.textContent = '';
+    result.classList.remove('show');
+
+    fetch(FN_URL, {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + PUB_KEY,
+        'apikey': PUB_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ order_no: order, phone_suffix: (phoneSuffix.value || '').trim() })
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (!d.ok) { msg.className = 'msg err'; msg.textContent = REASON[d.reason] || '领取失败，请稍后重试'; return; }
+      var url = 'https://dkleung.github.io/quiz-matrix/?k=' + encodeURIComponent(d.token);
+      linkOut.href = url; linkOut.textContent = url;
+      pwdOut.textContent = d.password;
+      result.classList.add('show');
+      msg.className = 'msg';
+      msg.textContent = d.reason === 'already_claimed' ? '这个订单号之前已领过，已为你取回原来的码' : '';
+    })
+    .catch(function () { msg.className = 'msg err'; msg.textContent = '网络异常，请稍后重试'; })
+    .finally(function () { btn.disabled = false; btn.textContent = '领取专属码'; });
+  });
+
+  $('copyBtn').addEventListener('click', function () {
+    copyText('测评入口：' + linkOut.href + '\n密码：' + pwdOut.textContent);
+  });
+
+  function tick() {
+    var d = new Date();
+    $('localClock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  tick(); setInterval(tick, 15000);
+})();
+</script>
+</body>
+</html>
