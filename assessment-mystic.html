@@ -141,6 +141,13 @@
   .toast { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); background: rgba(61,43,31,.9); color: #fff; padding: 10px 18px; border-radius: 99px; font-size: 13px; display: none; z-index: 30; }
   .toast.on { display: block; animation: fade .2s; }
   .hidden-input { display: none; }
+  .gate { display: none; position: absolute; inset: 0; background: rgba(61,43,31,.96); z-index: 40; align-items: center; justify-content: center; padding: 28px; }
+  .gate.on { display: flex; }
+  .gate-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px 20px; width: 100%; text-align: center; }
+  .gate-card h3 { margin: 0 0 8px; font-size: 17px; color: var(--deep); }
+  .gate-card p { margin: 0 0 18px; font-size: 12px; color: var(--ink-soft); line-height: 1.7; }
+  .gate-card input { width: 100%; box-sizing: border-box; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 12px; font-size: 14px; margin-bottom: 10px; color: var(--deep); }
+  .gate-card .err { color: #c0392b; font-size: 12px; min-height: 18px; margin: 2px 0 8px; }
 </style>
 </head>
 <body>
@@ -225,6 +232,16 @@
     </div>
   </div>
 
+  <div class="gate on" id="accessGate">
+    <div class="gate-card">
+      <h3>输入专属密码</h3>
+      <p>这是限量测试，请使用发放给你的密码进入。<br>每个密码可完成 3 次测试。</p>
+      <input id="gateToken" type="text" placeholder="访问码（链接中已带，可留空）" autocomplete="off">
+      <input id="gatePassword" type="password" placeholder="请输入专属密码" autocomplete="off">
+      <div class="err" id="gateErr"></div>
+      <button class="btn" id="gateBtn">验证并进入</button>
+    </div>
+  </div>
   <div class="toast" id="toast"></div>
 </div>
 
@@ -238,9 +255,10 @@
 // 填入项目 URL 和 anon key 即启用云端；留空则本地降级运行（原型可直接体验）
 window.QUIZ_CONFIG = {
   supabaseUrl: 'https://ajhwslbdapuqrhkycdtu.supabase.co',
-  supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFqaHdzbGJkYXB1cXJoa3ljZHR1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NTU4MzksImV4cCI6MjExMjAzMTgzOX0.FtR9gG8uXnVf1i9bW4eNVl_owi-kh_LE-0lwON2yoYU',
+  supabaseAnonKey: 'sb_publishable_1Qg6sFQLkXC17YQGx6kEyA_CDP-g1Ym',
   productId: 'jinli-mystic',
   mode: 'mbti',
+  requireAccess: true,
 };
 
 const CONFIG = {
@@ -551,7 +569,12 @@ function startTest() {
       renderResult();
       go('result');
     } catch (err) {
-      toast('生成失败，请重试');
+      if (err && err.code === 'ACCESS_DENIED') {
+        toast(err.reason === 'limit_reached' ? '3 次机会已用完' : '访问已失效，请重新验证');
+        document.getElementById('accessGate').classList.add('on');
+      } else {
+        toast('生成失败，请重试');
+      }
       go('upload');
     }
   }, 2200);
@@ -661,6 +684,54 @@ CONFIG.questions = CONFIG.questionSets[CONFIG.activeSet] || CONFIG.questionSets.
 
 initText();
 renderQuiz();
+
+// 访问密码门：链接带 ?k=TOKEN，密码单独发送；校验由服务端完成
+(function initAccessGate() {
+  const cfg = window.QUIZ_CONFIG || {};
+  if (cfg.requireAccess === false) return;
+  const productId = cfg.productId || 'default';
+  const gate = document.getElementById('accessGate');
+  const tokenInput = document.getElementById('gateToken');
+  const pwInput = document.getElementById('gatePassword');
+  const err = document.getElementById('gateErr');
+  const btn = document.getElementById('gateBtn');
+  if (!gate || !window.QuizClient) return;
+
+  const params = new URLSearchParams(location.search);
+  const urlToken = (params.get('k') || '').trim();
+  tokenInput.value = urlToken;
+
+  const cached = QuizClient.getAccess(productId);
+  if (cached && cached.token && (!urlToken || cached.token === urlToken)) {
+    gate.classList.remove('on');
+    return;
+  }
+  if (urlToken && cached && cached.token !== urlToken) QuizClient.clearAccess(productId);
+
+  btn.onclick = async () => {
+    const token = tokenInput.value.trim();
+    const password = pwInput.value;
+    err.textContent = '';
+    if (!token || !password) { err.textContent = '请填写访问码和密码'; return; }
+    btn.disabled = true; btn.textContent = '验证中…';
+    try {
+      const r = await QuizClient.verifyAccess(token, password);
+      if (!r.ok) {
+        err.textContent = r.reason === 'limit_reached'
+          ? '这个密码的 3 次机会已用完'
+          : r.reason === 'disabled' ? '该密码已停用' : '访问码或密码不正确';
+        return;
+      }
+      QuizClient.saveAccess(productId, token, password);
+      gate.classList.remove('on');
+    } catch (e) {
+      err.textContent = '验证失败，请稍后重试';
+    } finally {
+      btn.disabled = false; btn.textContent = '验证并进入';
+    }
+  };
+  pwInput.addEventListener('keydown', e => { if (e.key === 'Enter') btn.click(); });
+})();
 </script>
 <script>
 (function () {
