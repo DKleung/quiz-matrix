@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 测评集合 · 测测你的隐藏人设</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #fff6ef 0%, #ffe8d6 50%, #ffd9c0 100%);
+    color: #3a2b22;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  .wrap { width: 100%; max-width: 560px; }
+  .head { text-align: center; margin-bottom: 32px; }
+  .eyebrow {
+    display: inline-block; font-size: 12px; letter-spacing: 2px; font-weight: 700;
+    color: #d2691e; background: #fff; padding: 6px 14px; border-radius: 20px;
+    box-shadow: 0 2px 8px rgba(210,105,30,.1); margin-bottom: 14px;
+  }
+  h1 { font-size: 30px; line-height: 1.35; margin-bottom: 10px; }
+  h1 .hl { color: #e8661f; }
+  .sub { font-size: 14px; color: #8a6c54; line-height: 1.7; }
+  .card {
+    display: flex; align-items: center; gap: 16px;
+    background: #fff; border-radius: 18px; padding: 18px 20px; margin-bottom: 14px;
+    text-decoration: none; color: inherit;
+    box-shadow: 0 4px 18px rgba(180,100,40,.08);
+    transition: transform .2s, box-shadow .2s;
+  }
+  .card:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(180,100,40,.16); }
+  .icon {
+    width: 52px; height: 52px; border-radius: 14px; flex: 0 0 52px;
+    display: flex; align-items: center; justify-content: center; font-size: 26px;
+  }
+  .card:nth-of-type(1) .icon { background: #fff0e4; }
+  .card:nth-of-type(2) .icon { background: #f0eaff; }
+  .card:nth-of-type(3) .icon { background: #e8f4ff; }
+  .card:nth-of-type(4) .icon { background: #eaf7ee; }
+  .info { flex: 1; min-width: 0; }
+  .info b { display: block; font-size: 16px; margin-bottom: 4px; }
+  .info span { font-size: 12px; color: #9a8068; line-height: 1.5; }
+  .arrow { color: #d2691e; font-size: 20px; flex: 0 0 auto; }
+  .foot { text-align: center; font-size: 11px; color: #b09a86; margin-top: 24px; line-height: 1.8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <span class="eyebrow">AI 趣味测评集合</span>
+    <h1>测测你的<span class="hl">隐藏人设</span></h1>
+    <p class="sub">几道奇怪的小问题，3 秒出结果。<br>准不准不重要，被夸到就很开心。</p>
+  </div>
+
+  <a class="card" href="assessment-template.html">
+    <div class="icon">🐟</div>
+    <div class="info"><b>锦鲤浓度测试</b><span>校园日常版 · 早八 / 食堂 / 赶 ddl</span></div>
+    <div class="arrow">›</div>
+  </a>
+  <a class="card" href="assessment-mystic.html">
+    <div class="icon">🔮</div>
+    <div class="info"><b>锦鲤浓度测试 · 玄学转运版</b><span>上上签 / 黄历 / 水逆推送</span></div>
+    <div class="arrow">›</div>
+  </a>
+  <a class="card" href="assessment-office.html">
+    <div class="icon">💼</div>
+    <div class="info"><b>锦鲤浓度测试 · 社恐打工版</b><span>面试官 / 工作群 / 午休状态</span></div>
+    <div class="arrow">›</div>
+  </a>
+  <a class="card" href="industry-destiny.html">
+    <div class="icon">🧭</div>
+    <div class="info"><b>行业本命占卜机</b><span>霍兰德六型 · 抽卡式行业卡</span></div>
+    <div class="arrow">›</div>
+  </a>
+
+  <p class="foot">娱乐向趣味测试，结果仅供娱乐<br>答题数据经 Supabase 处理并存储于境外</p>
+</div>
+</body>
+</html>
