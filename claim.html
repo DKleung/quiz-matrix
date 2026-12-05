@@ -63,8 +63,20 @@
     background: #fffaf6; border: 1.5px solid #f0d6c2; border-radius: 12px;
     padding: 14px 16px; margin-bottom: 12px;
   }
-  .cred .k { font-size: 11px; color: #9a8068; margin-bottom: 5px; }
-  .cred .v { font-size: 14px; font-weight: 700; color: #3a2b22; word-break: break-all; line-height: 1.5; }
+  .cred .k { font-size: 11px; color: #9a8068; margin-bottom: 6px; }
+  .open-btn {
+    display: block; text-align: center; text-decoration: none;
+    color: #e8661f; font-size: 14px; font-weight: 700; line-height: 1.5;
+    word-break: break-all;
+  }
+  .pwd-box { position: relative; }
+  .pwd-box input { padding-right: 70px; font-weight: 700; letter-spacing: 1px; }
+  .eye {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    border: none; background: transparent; color: #e8661f;
+    font-size: 12px; font-weight: 700; height: 36px; width: 62px;
+    margin: 0; cursor: pointer;
+  }
   .steps { font-size: 12px; color: #8a6c54; line-height: 1.8; margin-top: 14px; }
   .steps b { color: #e8661f; }
   .foot { text-align: center; font-size: 11px; color: #b09a86; margin-top: 20px; line-height: 1.8; }
@@ -83,7 +95,7 @@
   <div class="card">
     <span class="eyebrow">专属测评码</span>
     <h1>领取你的<span class="hl">专属入口</span></h1>
-    <p class="sub">输入你的小红书订单号，领取一份专属测评链接和密码。<br>一组码可测 5 次，别人拿到也用不了几次。</p>
+    <p class="sub">输入小红书订单号，领取测评入口和密码。<br>领取后自动打开测评页，只需复制密码粘贴即可。</p>
 
     <div class="field">
       <label for="orderNo">小红书订单号</label>
@@ -94,21 +106,25 @@
     <div class="msg" id="msg"></div>
 
     <div class="result" id="result">
-      <span class="ok-badge">领取成功</span>
+      <span class="ok-badge">领取成功 · 测评页已打开</span>
       <div class="cred">
-        <div class="k">测评入口（点击打开）</div>
-        <div class="v"><a id="linkOut" href="#" target="_blank" rel="noopener" style="color:#e8661f;text-decoration:none"></a></div>
+        <div class="k">测评入口（新标签页，没打开可点这里）</div>
+        <div class="v"><a id="linkOut" class="open-btn" href="#" target="_blank" rel="noopener">点击打开测评入口</a></div>
       </div>
       <div class="cred">
-        <div class="k">访问密码</div>
-        <div class="v" id="pwdOut"></div>
+        <div class="k">访问密码（只需复制这一项）</div>
+        <div class="pwd-box">
+          <input id="pwdOut" type="password" readonly value="" aria-label="访问密码">
+          <button id="eyeBtn" class="eye" type="button" aria-label="显示或隐藏密码">显示</button>
+        </div>
+        <button id="copyBtn" type="button">复制密码</button>
       </div>
-      <button id="copyBtn" type="button" style="background:#fff;color:#e8661f;border:1.5px solid #e8661f">复制入口 + 密码</button>
       <div class="steps">
         <b>怎么用：</b><br>
-        1. 点上面的链接（或复制到浏览器打开）<br>
-        2. 在密码框输入密码，即可开始答题<br>
-        3. 一组码共 5 次机会，用完即止
+        1. 测评入口已在新的标签页自动打开<br>
+        2. 回来复制上面这组密码，粘贴到测评页的密码框<br>
+        3. 点“显示”可以核对密码有没有复制错<br>
+        4. 一组码共 5 次机会，用完即止
       </div>
     </div>
   </div>
@@ -120,6 +136,7 @@
 (function () {
   var FN_URL = 'https://ajhwslbdapuqrhkycdtu.supabase.co/functions/v1/claim-access';
   var PUB_KEY = 'sb_publishable_1Qg6sFQLkXC17YQGx6kEyA_CDP-g1Ym';
+  var HOME_URL = 'https://dkleung.github.io/quiz-matrix/';
 
   var REASON = {
     missing: '请填写订单号',
@@ -131,7 +148,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var orderNo = $('orderNo');
   var btn = $('claimBtn'), msg = $('msg'), result = $('result');
-  var linkOut = $('linkOut'), pwdOut = $('pwdOut');
+  var linkOut = $('linkOut'), pwdOut = $('pwdOut'), eyeBtn = $('eyeBtn');
 
   function toast(text) {
     var t = $('toast');
@@ -142,15 +159,34 @@
 
   function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { toast('已复制'); }, function () { fallbackCopy(text); });
+      navigator.clipboard.writeText(text).then(function () { toast('密码已复制'); }, function () { fallbackCopy(text); });
     } else { fallbackCopy(text); }
   }
   function fallbackCopy(text) {
     var ta = document.createElement('textarea');
     ta.value = text; document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); toast('已复制'); } catch (e) { toast('复制失败，请手动复制'); }
+    try { document.execCommand('copy'); toast('密码已复制'); } catch (e) { toast('复制失败，请手动复制'); }
     document.body.removeChild(ta);
   }
+
+  // 弹窗拦截规避：必须在点击的同步调用栈里先开空白标签，成功后再跳到测评入口
+  function prepareTab() {
+    try {
+      var w = window.open('about:blank', '_blank');
+      if (w) {
+        w.document.write('<!doctype html><meta charset="utf-8"><title>正在打开测评…</title>' +
+          '<div style="font-family:sans-serif;text-align:center;color:#8a6c54;margin-top:38vh">正在打开测评入口…</div>');
+        w.document.close();
+      }
+      return w;
+    } catch (e) { return null; }
+  }
+
+  eyeBtn.addEventListener('click', function () {
+    var show = pwdOut.type === 'password';
+    pwdOut.type = show ? 'text' : 'password';
+    eyeBtn.textContent = show ? '隐藏' : '显示';
+  });
 
   btn.addEventListener('click', function () {
     var order = (orderNo.value || '').trim();
@@ -158,6 +194,8 @@
     btn.disabled = true; btn.textContent = '领取中…';
     msg.className = 'msg'; msg.textContent = '';
     result.classList.remove('show');
+
+    var newTab = prepareTab();
 
     fetch(FN_URL, {
       method: 'POST',
@@ -170,21 +208,31 @@
     })
     .then(function (r) { return r.json(); })
     .then(function (d) {
-      if (!d.ok) { msg.className = 'msg err'; msg.textContent = REASON[d.reason] || '领取失败，请稍后重试'; return; }
-      var url = 'https://dkleung.github.io/quiz-matrix/?k=' + encodeURIComponent(d.token);
-      linkOut.href = url; linkOut.textContent = url;
-      pwdOut.textContent = d.password;
+      if (!d.ok) {
+        if (newTab) { try { newTab.close(); } catch (e) {} }
+        msg.className = 'msg err'; msg.textContent = REASON[d.reason] || '领取失败，请稍后重试';
+        return;
+      }
+      var url = HOME_URL + '?k=' + encodeURIComponent(d.token);
+      linkOut.href = url;
+      pwdOut.value = d.password;
+      pwdOut.type = 'password';
+      eyeBtn.textContent = '显示';
       result.classList.add('show');
       msg.className = 'msg';
       msg.textContent = d.reason === 'already_claimed' ? '这个订单号之前已领过，已为你取回原来的码' : '';
+      if (newTab) {
+        try { newTab.location.replace(url); } catch (e) { toast('请点上方链接打开测评'); }
+      }
     })
-    .catch(function () { msg.className = 'msg err'; msg.textContent = '网络异常，请稍后重试'; })
+    .catch(function () {
+      if (newTab) { try { newTab.close(); } catch (e) {} }
+      msg.className = 'msg err'; msg.textContent = '网络异常，请稍后重试';
+    })
     .finally(function () { btn.disabled = false; btn.textContent = '领取专属码'; });
   });
 
-  $('copyBtn').addEventListener('click', function () {
-    copyText('测评入口：' + linkOut.href + '\n密码：' + pwdOut.textContent);
-  });
+  $('copyBtn').addEventListener('click', function () { copyText(pwdOut.value); });
 
   function tick() {
     var d = new Date();
