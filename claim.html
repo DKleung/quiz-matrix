@@ -83,17 +83,13 @@
   <div class="card">
     <span class="eyebrow">专属测评码</span>
     <h1>领取你的<span class="hl">专属入口</span></h1>
-    <p class="sub">输入你的小红书订单号，领取一份专属测评链接和密码。<br>一组码可测 3 次，别人拿到也用不了几次。</p>
+    <p class="sub">输入你的小红书订单号，领取一份专属测评链接和密码。<br>一组码可测 5 次，别人拿到也用不了几次。</p>
 
     <div class="field">
       <label for="orderNo">小红书订单号</label>
       <input id="orderNo" type="text" placeholder="在 小红书-我的订单 里查看" autocomplete="off">
     </div>
-    <div class="field">
-      <label for="phoneSuffix">手机号后 4 位（选填，用于核对）</label>
-      <input id="phoneSuffix" type="text" placeholder="例如 1234" maxlength="4" autocomplete="off">
-      <div class="hint">同一订单号重复领取会返回同一组码，不会重复发放。</div>
-    </div>
+    <div class="hint">同一订单号重复领取会返回同一组码，不会重复发放。</div>
     <button id="claimBtn" type="button">领取专属码</button>
     <div class="msg" id="msg"></div>
 
@@ -112,7 +108,7 @@
         <b>怎么用：</b><br>
         1. 点上面的链接（或复制到浏览器打开）<br>
         2. 在密码框输入密码，即可开始答题<br>
-        3. 一组码共 3 次机会，用完即止
+        3. 一组码共 5 次机会，用完即止
       </div>
     </div>
   </div>
@@ -133,7 +129,7 @@
   };
 
   var $ = function (id) { return document.getElementById(id); };
-  var orderNo = $('orderNo'), phoneSuffix = $('phoneSuffix');
+  var orderNo = $('orderNo');
   var btn = $('claimBtn'), msg = $('msg'), result = $('result');
   var linkOut = $('linkOut'), pwdOut = $('pwdOut');
 
@@ -170,7 +166,7 @@
         'apikey': PUB_KEY,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ order_no: order, phone_suffix: (phoneSuffix.value || '').trim() })
+      body: JSON.stringify({ order_no: order })
     })
     .then(function (r) { return r.json(); })
     .then(function (d) {
