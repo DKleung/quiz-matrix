@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <!--
-  行业本命占卜机 v1.0（基于通用测评模板定制）
+  行业兴趣探索测试 v1.0（基于通用测评模板定制）
   ============================================================
   产品定位：用「霍兰德职业兴趣理论 RIASEC」做正式外壳，
-            用抽卡式行业卡牌 + 玄学夸奖文案做趣味内核。
+            用趣味行业卡牌 + 正向鼓励文案做趣味内核。
             测的是"你和哪个行业双向奔赴"，不是真实职业测评。
 
   与模板的差异：
-  - 人格层：MBTI 四字类型 → 霍兰德六型（R/I/A/S/C/E）本命行业卡
+  - 人格层：MBTI 四字类型 → 霍兰德六型（R/I/A/S/C/E）适配行业卡
   - 结果展示：四维倾向条 → 六维雷达条 + 稀有度 + 天赋关键词
   - 题目 options 的 tags 绑定 RIASEC 字母，calcRiasec() 累计得出主导型
   - riasecTypes 配六型行业卡文案，riasecAxes 配六维名称
@@ -200,7 +200,7 @@
       <div class="rc-persona" id="rcPersona"></div>
       <div class="rc-pct" id="rcPct"></div>
       <div class="affinity" id="affinityBox">
-        <div class="af-head"><span>行业缘分指数</span><span class="af-score" id="afScore">92</span></div>
+        <div class="af-head"><span>行业契合指数</span><span class="af-score" id="afScore">92</span></div>
         <div class="af-track"><i id="afFill"></i></div>
         <div class="af-note" id="afNote"></div>
       </div>
@@ -244,7 +244,7 @@
   <div class="gate on" id="accessGate">
     <div class="gate-card">
       <h3>输入专属密码</h3>
-      <p>这是限量测试，请使用发放给你的密码进入。<br>每个密码可完成 3 次测试。</p>
+      <p>这是限量测试，请使用发放给你的密码进入。<br>每个密码可完成 5 次测试。</p>
       <input id="gateToken" type="text" placeholder="访问码（链接中已带，可留空）" autocomplete="off">
       <input id="gatePassword" type="password" placeholder="请输入专属密码" autocomplete="off">
       <div class="err" id="gateErr"></div>
@@ -272,11 +272,11 @@ window.QUIZ_CONFIG = {
 
 const CONFIG = {
   brand: {
-    name: '我的行业本命占卜机',
-    eyebrow: 'CAREER DESTINY · 行业本命占卜机',
-    title: '你的<span class="hl">本命行业</span><br>是什么？',
+    name: '我的行业兴趣探索测试',
+    eyebrow: 'CAREER INTEREST · 行业兴趣探索测试',
+    title: '你的<span class="hl">适配行业</span><br>是什么？',
     subtitle: '基于霍兰德职业兴趣理论，5 道问题测出与你双向奔赴的行业。<br>准不准不重要，被祝福很开心。',
-    cta: '免费抽取我的本命行业 →',
+    cta: '免费测测我的适配行业 →',
     foot: '已有 18,420 人测过 · 89% 觉得"被说中了"<br>娱乐向趣味测评，结果仅供娱乐',
     uploadHead: '回答问题',
     uploadTitle: '先认识一下你',
@@ -300,17 +300,17 @@ const CONFIG = {
     loadTitle: '正在解析你的职业兴趣密码…',
     loadDesc: '霍兰德 RIASEC 模型 × 行业适配度分析中',
     resultHead: '鉴定结果',
-    reportTitle: '行业缘分指数 × 本命行业鉴定报告',
-    resultFoot: '转发这张本命行业卡，愿你遇见对的方向 🍀',
-    shareLbl: '我的行业缘分指数 {affinity}！本命行业是「{industry}」，{mbti} 型·{mbtiName}——{quote} 来抽抽你的行业本命，看看是不是被行业追着跑',
+    reportTitle: '行业契合度 × 适配行业测评报告',
+    resultFoot: '把这张行业兴趣卡分享给朋友，看看你们像不像 🍀',
+    shareLbl: '我的行业契合度 {affinity}！适配行业是「{industry}」，{mbti} 型·{mbtiName}——{quote} 来测测你的兴趣行业，看看准不准',
     pctPrefix: '行业契合度 TOP ',
-    mbCaption: '基于霍兰德职业兴趣理论（RIASEC）· 本命行业卡'
+    mbCaption: '基于霍兰德职业兴趣理论（RIASEC）· 行业兴趣卡'
   },
   theme: {
     bg:'#F5F8FC', card:'#FFFFFF', primary:'#3B6BD6', deep:'#1E4A9E',
     soft:'#E6EFFB', gold:'#B8860B', ink:'#1F2A3D', inkSoft:'#5A6B85'
   },
-  dimensions: ['目标清晰度','行动驱动力','协作适配度','成长敏锐度','抗压复原力','行业缘分值'],
+  dimensions: ['目标清晰度','行动驱动力','协作适配度','成长敏锐度','抗压复原力','行业契合值'],
   personas: [
     { name:'行业追着跑体质', line:'不是你在挑行业，是行业在等你。' },
     { name:'天赋精准命中', line:'你的兴趣点，恰好是行业的缺口。' },
@@ -329,7 +329,7 @@ const CONFIG = {
     { title: '如果工作五年后回头看，你最希望留下什么？', options: ['一个实实在在做出来、用得上的东西', '一个被验证的答案或新发现', '一个被人记住的原创作品', '一群因为你而变得更好的人', '一个从 0 到 1 被做成的事业', '一套被别人长期沿用的方法或规范'], tags: ['R', 'I', 'A', 'S', 'E', 'C'] },
     { title: '下面哪种"工作里的憋屈"最让你受不了？', options: ['想法很多却迟迟落不了地', '问题摆在眼前却没人愿意深究', '每天重复，完全没有创作空间', '只剩效率，没有人情味', '机会就在眼前却没人推动', '计划天天变，一点章法都没有'], tags: ['R', 'I', 'A', 'S', 'E', 'C'] }
   ],
-  // 霍兰德六型：字母、名称、本命行业、天赋关键词、稀有度、正向文案
+  // 霍兰德六型：字母、名称、适配行业、天赋关键词、稀有度、正向文案
   riasecAxes: [
     { code:'R', name:'现实型' }, { code:'I', name:'研究型' }, { code:'A', name:'艺术型' },
     { code:'S', name:'社会型' }, { code:'E', name:'企业型' }, { code:'C', name:'常规型' }
@@ -422,7 +422,7 @@ function calcRiasec(answers) {
   for (let i = 1; i < axes.length; i++) {
     if (i !== best && percents[i] > percents[second]) second = i;
   }
-  // 行业缘分指数：由主导型倾向强度 + 答题完整度决定，不是随机分
+  // 行业契合指数：由主导型倾向强度 + 答题完整度决定，不是随机分
   const answered = Object.keys(answers).filter(k => answers[k] !== undefined).length;
   const completeness = answered / CONFIG.questions.length;
   const dominantStrength = percents[best];
@@ -551,7 +551,7 @@ function startTest() {
       go('result');
     } catch (err) {
       if (err && err.code === 'ACCESS_DENIED') {
-        toast(err.reason === 'limit_reached' ? '3 次机会已用完' : '访问已失效，请重新验证');
+        toast(err.reason === 'limit_reached' ? '5 次机会已用完' : '访问已失效，请重新验证');
         document.getElementById('accessGate').classList.add('on');
       } else {
         toast('生成失败，请重试');
@@ -567,11 +567,11 @@ function renderResult() {
   document.getElementById('rcPct').textContent = CONFIG.brand.pctPrefix + result.pct + '%';
   document.getElementById('rcQuote').textContent = '“' + result.quote + '”';
   document.getElementById('rcShare').textContent = result.share;
-  // 行业缘分指数
+  // 行业契合指数
   document.getElementById('afScore').textContent = result.riasec.affinity;
   document.getElementById('afNote').textContent = result.riasec.affinityNote;
   setTimeout(() => { document.getElementById('afFill').style.width = result.riasec.affinity + '%'; }, 80);
-  // 行业本命卡
+  // 行业兴趣卡
   const m = result.riasec;
   document.getElementById('mbCode').textContent = m.code + ' 型';
   document.getElementById('mbName').textContent = '「' + m.name + '」';
@@ -617,11 +617,11 @@ function drawPoster() {
   x.fillStyle = t.primary; x.font = 'bold 130px sans-serif';
   x.fillText(String(m.affinity), 375, 255);
   x.fillStyle = t.deep; x.font = 'bold 26px sans-serif';
-  x.fillText('行业缘分指数', 375, 300);
+  x.fillText('行业契合指数', 375, 300);
   x.fillStyle = t.primary; x.font = 'bold 40px sans-serif';
   x.fillText(m.code + ' 型 · ' + m.name, 375, 360);
   x.fillStyle = t.gold; x.font = 'bold 26px sans-serif';
-  x.fillText('[' + m.rarity + '] 本命行业：' + m.industry, 375, 400);
+  x.fillText('[' + m.rarity + '] 适配行业：' + m.industry, 375, 400);
   x.fillStyle = t.deep; x.font = '20px sans-serif';
   x.fillText('天赋：' + m.keywords.join(' · '), 375, 436);
 
@@ -639,7 +639,7 @@ function drawPoster() {
   x.fillStyle = t.deep; x.font = '25px sans-serif';
   wrapText(x, result.quote, 375, 1010, 560, 40);
   x.fillStyle = t.deep; x.font = 'bold 28px sans-serif'; x.textAlign = 'center';
-  x.fillText('扫码抽取你的本命行业', 375, 1210);
+  x.fillText('扫码测测你的适配行业', 375, 1210);
   x.fillStyle = t.primary; x.fillRect(320, 1230, 110, 110);
   x.fillStyle = '#fff'; x.font = 'bold 22px sans-serif'; x.textAlign = 'center';
   x.fillText('扫码', 375, 1295);
@@ -696,7 +696,7 @@ renderQuiz();
       const r = await QuizClient.verifyAccess(token, password);
       if (!r.ok) {
         err.textContent = r.reason === 'limit_reached'
-          ? '这个密码的 3 次机会已用完'
+          ? '这个密码的 5 次机会已用完'
           : r.reason === 'disabled' ? '该密码已停用' : '访问码或密码不正确';
         return;
       }
