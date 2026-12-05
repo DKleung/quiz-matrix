@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<!--
+  可复用 AI 测评 H5 模板 v1.0
+  ============================================================
+  默认配置：Offer 锦鲤体质鉴定所（开箱即用，可直接运行）
+
+  如何复用成另一个测评产品：
+  1. 只改下面 <script> 顶部的 CONFIG 对象，页面结构/交互/海报无需改动。
+  2. 隐藏人设层（内部逻辑）：题目 options 的 tags 绑定倾向字母（E/I、S/N、T/F、J/P），
+     calcMBTI() 累计得出四字类型；mbtiTypes 配 16 型文案；mbtiAxes 配维度名称。
+     对外文案一律称"隐藏人设/代码"，不出现心理学测评术语；文案全部正向。
+  3. 例：改成「简历颜值鉴定官」——
+       brand.name     = '简历颜值鉴定官'
+       brand.title    = '你的简历<br>颜值有多少？'
+       brand.subtitle = '回答几道问题，3 秒测出你的简历颜值与 HR 心动值'
+       dimensions     = ['排版赏心悦目度','经历含金量','关键词磁场','故事感染力','HR心动值']
+       personas       = [{name:'排版艺术家', line:'...'}, ...]
+       questions      = 换成与简历相关的选择题
+       theme          = 换成蓝色系即可
+  4. 接入真实 AI：填 CONFIG.apiEndpoint，后端需返回与 buildLocalResult()
+     同结构的 JSON（含 mbti: {code,name,line,percents}）。
+  5. 本文件无外部依赖、无构建步骤，复制即可用。
+  ============================================================
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AI 测评模板</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #FFF9F2; --card: #FFFFFF;
+    --primary: #E8683A; --deep: #B8441C; --soft: #FDEDE3; --gold: #C89B3C;
+    --ink: #3D2B1F; --ink-soft: #7A6555; --line: rgba(61,43,31,.12);
+  }
+  html, body { margin: 0; padding: 0; background: #EDE6DC; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--ink); }
+  body { display: flex; justify-content: center; min-height: 100vh; }
+  #phone { width: 100%; max-width: 430px; background: var(--bg); min-height: 100vh; position: relative; overflow-x: hidden; box-shadow: 0 0 40px rgba(0,0,0,.08); }
+  .page { display: none; min-height: 100vh; padding: 24px 22px 40px; }
+  .page.active { display: block; animation: fade .35s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .topbar { display: flex; align-items: center; justify-content: space-between; height: 36px; font-size: 13px; color: var(--ink-soft); }
+  .back { cursor: pointer; padding: 6px 10px 6px 0; font-size: 14px; }
+  .back::before { content: "‹"; font-size: 22px; margin-right: 4px; vertical-align: -2px; }
+  .eyebrow { font-size: 11px; letter-spacing: .2em; color: var(--gold); font-weight: 700; text-align: center; margin-top: 24px; }
+  h1 { font-size: 32px; line-height: 1.25; text-align: center; margin: 12px 0 8px; font-weight: 800; letter-spacing: -.02em; }
+  h1 .hl { color: var(--primary); }
+  .sub { text-align: center; font-size: 14px; color: var(--ink-soft); margin: 0 auto 24px; max-width: 320px; line-height: 1.7; }
+  .wall { display: flex; gap: 10px; justify-content: center; margin: 26px 0 30px; }
+  .mini { width: 30%; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 8px; text-align: center; transform: rotate(-3deg); }
+  .mini:nth-child(2) { transform: rotate(2deg) translateY(-6px); }
+  .mini:nth-child(3) { transform: rotate(-2deg); }
+  .mini .m-score { font-size: 22px; font-weight: 800; color: var(--primary); }
+  .mini .m-tag { font-size: 10px; color: var(--ink-soft); margin-top: 2px; }
+  .btn { display: block; width: 100%; padding: 16px; border: none; border-radius: 14px; background: var(--primary); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; letter-spacing: .02em; }
+  .btn:active { transform: scale(.98); }
+  .btn.ghost { background: transparent; color: var(--ink-soft); border: 1px solid var(--line); font-size: 14px; font-weight: 500; margin-top: 12px; }
+  .foot-note { text-align: center; font-size: 11px; color: #A08F80; margin-top: 18px; line-height: 1.6; }
+  .tabs { display: flex; gap: 8px; margin: 24px 0 16px; }
+  .tab { flex: 1; padding: 11px; text-align: center; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font-size: 14px; cursor: pointer; }
+  .tab.on { background: var(--soft); border-color: var(--primary); color: var(--deep); font-weight: 700; }
+  .panel { display: none; }
+  .panel.on { display: block; }
+  .drop { border: 2px dashed #E5CDBB; border-radius: 16px; background: var(--card); padding: 36px 16px; text-align: center; cursor: pointer; }
+  .drop:active { background: var(--soft); }
+  .drop .ico { font-size: 30px; }
+  .drop .t { font-size: 14px; font-weight: 600; margin: 8px 0 4px; }
+  .drop .d { font-size: 12px; color: var(--ink-soft); }
+  .preview { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; display: none; margin-top: 12px; }
+  textarea { width: 100%; min-height: 150px; border: 1px solid var(--line); border-radius: 14px; padding: 14px; font-size: 14px; font-family: inherit; background: var(--card); color: var(--ink); resize: vertical; }
+  textarea:focus { outline: none; border-color: var(--primary); }
+  .hint { font-size: 12px; color: var(--ink-soft); margin-top: 10px; line-height: 1.6; }
+  .quiz-progress { display: flex; align-items: center; gap: 10px; margin: 22px 0 6px; }
+  .quiz-progress .qp-num { font-size: 12px; color: var(--ink-soft); font-weight: 600; flex: none; }
+  .quiz-progress .qp-track { flex: 1; height: 6px; background: var(--soft); border-radius: 99px; overflow: hidden; }
+  .quiz-progress .qp-track i { display: block; height: 100%; width: 0; background: var(--primary); border-radius: 99px; transition: width .3s ease; }
+  .quiz-q { font-size: 18px; font-weight: 700; line-height: 1.5; margin: 20px 0 18px; }
+  .quiz-q .qidx { color: var(--primary); margin-right: 8px; }
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .opt { background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; padding: 14px 16px; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: border-color .15s, background .15s; }
+  .opt:active { transform: scale(.98); }
+  .opt .dot { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line); flex: none; display: flex; align-items: center; justify-content: center; }
+  .opt.on { border-color: var(--primary); background: var(--soft); color: var(--deep); font-weight: 600; }
+  .opt.on .dot { border-color: var(--primary); background: var(--primary); }
+  .opt.on .dot::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+  .quiz-nav { display: flex; justify-content: space-between; margin-top: 20px; }
+  .quiz-nav span { font-size: 13px; color: var(--primary); cursor: pointer; }
+  .quiz-nav span.grey { color: var(--ink-soft); }
+  .privacy-box { display: flex; align-items: flex-start; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 16px 0 4px; cursor: pointer; }
+  .privacy-box input { margin: 2px 0 0; width: 16px; height: 16px; accent-color: var(--primary); flex: none; cursor: pointer; }
+  .privacy-box .pt { font-size: 12px; line-height: 1.6; color: var(--ink-soft); }
+  .privacy-box .pt b, .privacy-box .pt .plink { color: var(--primary); font-weight: 600; cursor: pointer; }
+  .privacy-box.warn { border-color: var(--primary); background: var(--soft); }
+  .privacy-sheet { max-height: 70vh; overflow-y: auto; }
+  .privacy-sheet .row { margin-bottom: 16px; }
+  .privacy-sheet .row h4 { margin: 0 0 5px; font-size: 14px; color: var(--deep); }
+  .privacy-sheet .row p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--ink-soft); }
+  #pageLoading { display: none; text-align: center; padding-top: 22vh; }
+  #pageLoading.active { display: block; }
+  .fish { font-size: 56px; animation: swim 1.6s ease-in-out infinite; display: inline-block; }
+  @keyframes swim { 0%,100% { transform: translateX(-8px) rotate(-6deg); } 50% { transform: translateX(8px) rotate(6deg); } }
+  .load-t { font-size: 17px; font-weight: 700; margin: 20px 0 6px; }
+  .load-d { font-size: 13px; color: var(--ink-soft); }
+  .load-bar { height: 6px; background: var(--soft); border-radius: 99px; margin: 26px auto 0; max-width: 240px; overflow: hidden; }
+  .load-bar i { display: block; height: 100%; width: 0; background: var(--primary); border-radius: 99px; transition: width .4s linear; }
+  .result-card { background: linear-gradient(155deg, #FFF4E8, #FDE7D6); border: 1px solid #F3CDB4; border-radius: 20px; padding: 22px; margin-top: 18px; }
+  .rc-top { text-align: center; font-size: 11px; letter-spacing: .16em; color: var(--deep); font-weight: 700; }
+  .rc-score { text-align: center; font-size: 66px; font-weight: 800; line-height: 1.1; color: var(--primary); }
+  .rc-score span { font-size: 18px; color: var(--deep); }
+  .rc-persona { text-align: center; font-size: 16px; font-weight: 800; color: var(--deep); margin: 4px 0 4px; }
+  .rc-pct { text-align: center; font-size: 11px; color: var(--gold); font-weight: 700; }
+  .mbti-badge { margin: 16px 0 4px; padding: 14px 16px; background: rgba(255,255,255,.72); border-radius: 14px; }
+  .mbti-badge .mb-head { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .mbti-badge .mb-code { font-size: 30px; font-weight: 800; color: var(--primary); letter-spacing: .08em; }
+  .mbti-badge .mb-name { font-size: 14px; font-weight: 600; color: var(--deep); }
+  .mbti-badge .mb-caption { text-align: center; font-size: 11px; color: var(--gold); margin-top: 4px; letter-spacing: .05em; }
+  .mbti-dims { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin-top: 14px; }
+  .mbti-dims .md { font-size: 11px; color: var(--deep); }
+  .mbti-dims .md .md-lab { display: flex; justify-content: space-between; margin-bottom: 3px; }
+  .mbti-dims .md .md-track { height: 5px; background: #F3D2BF; border-radius: 99px; overflow: hidden; }
+  .mbti-dims .md .md-fill { height: 100%; width: 0; background: var(--gold); border-radius: 99px; transition: width .8s ease; }
+  .mbti-dims .md .md-fill.right { margin-left: auto; }
+  .bars { margin: 20px 0 16px; }
+  .bar { margin: 11px 0; }
+  .bar .lab { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; color: var(--deep); }
+  .bar .track { height: 7px; background: #F3D2BF; border-radius: 99px; overflow: hidden; }
+  .bar .fill { height: 100%; width: 0; background: var(--primary); border-radius: 99px; transition: width .9s cubic-bezier(.2,.8,.2,1); }
+  .quote { background: rgba(255,255,255,.8); border-radius: 12px; padding: 14px 16px; font-size: 13px; line-height: 1.7; color: var(--deep); }
+  .share-text { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 13px; margin: 14px 0 4px; }
+  .share-text .lbl { font-size: 11px; color: var(--ink-soft); margin-bottom: 6px; }
+  .copy { float: right; font-size: 12px; color: var(--primary); cursor: pointer; font-weight: 600; }
+  .modal { display: none; position: absolute; inset: 0; background: rgba(61,43,31,.7); z-index: 20; align-items: flex-end; }
+  .modal.on { display: flex; }
+  .sheet { background: var(--bg); width: 100%; border-radius: 20px 20px 0 0; padding: 20px; animation: up .3s ease; }
+  @keyframes up { from { transform: translateY(100%); } to { transform: none; } }
+  .sheet h3 { margin: 0 0 12px; font-size: 15px; text-align: center; }
+  #poster { width: 100%; border-radius: 12px; display: block; }
+  .sheet .tip { font-size: 11px; color: var(--ink-soft); text-align: center; margin: 10px 0; }
+  .close { position: absolute; top: 14px; right: 18px; font-size: 20px; color: #fff; cursor: pointer; }
+  .toast { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); background: rgba(61,43,31,.9); color: #fff; padding: 10px 18px; border-radius: 99px; font-size: 13px; display: none; z-index: 30; }
+  .toast.on { display: block; animation: fade .2s; }
+  .hidden-input { display: none; }
+</style>
+</head>
+<body>
+<div id="phone">
+
+  <section class="page active" id="pageLanding">
+    <div class="topbar"><span>9:41</span><span>●●● ▰</span></div>
+    <div class="eyebrow" id="landEyebrow"></div>
+    <h1 id="landTitle"></h1>
+    <p class="sub" id="landSub"></p>
+    <div class="wall" id="landWall"></div>
+    <button class="btn" id="landCta"></button>
+    <div class="foot-note" id="landFoot"></div>
+  </section>
+
+  <section class="page" id="pageUpload">
+    <div class="topbar"><span class="back" onclick="go('landing')">返回</span><span id="uploadHead"></span></div>
+    <h2 style="font-size:22px;margin:22px 0 4px;" id="uploadTitle"></h2>
+    <p class="sub" style="text-align:left;margin:0;" id="uploadSub"></p>
+    <label class="privacy-box" id="privacyBox">
+      <input type="checkbox" id="privacyCheck">
+      <span class="pt" id="privacyText"></span>
+    </label>
+    <div class="quiz-progress">
+      <span class="qp-num" id="quizNum">第 1 / 5 题</span>
+      <div class="qp-track"><i id="quizFill"></i></div>
+    </div>
+    <div class="quiz-q" id="quizQuestion"></div>
+    <div class="options" id="quizOptions"></div>
+    <div class="quiz-nav"><span id="quizPrev">‹ 上一题</span><span id="quizNext">跳过此题 ›</span></div>
+    <button class="btn" style="margin-top:20px;display:none;" id="uploadStart"></button>
+    <div class="foot-note" id="uploadFoot"></div>
+  </section>
+
+  <section class="page" id="pageLoading">
+    <div class="fish" id="loadFish"></div>
+    <div class="load-t" id="loadTitle"></div>
+    <div class="load-d" id="loadDesc"></div>
+    <div class="load-bar"><i id="loadFill"></i></div>
+  </section>
+
+  <section class="page" id="pageResult">
+    <div class="topbar"><span class="back" onclick="go('landing')">返回</span><span id="resultHead"></span></div>
+    <div class="result-card">
+      <div class="rc-top" id="rcTop"></div>
+      <div class="rc-score" id="rcScore"></div>
+      <div class="rc-persona" id="rcPersona"></div>
+      <div class="rc-pct" id="rcPct"></div>
+      <div class="mbti-badge" id="mbtiBadge">
+        <div class="mb-head"><span class="mb-code" id="mbCode"></span><span class="mb-name" id="mbName"></span></div>
+        <div class="mb-caption" id="mbCaption"></div>
+        <div class="mbti-dims" id="mbDims"></div>
+      </div>
+      <div class="bars" id="rcBars"></div>
+      <div class="quote" id="rcQuote"></div>
+    </div>
+    <div class="share-text">
+      <div class="lbl">分享文案（已帮你写好）<span class="copy" onclick="copyText()">复制</span></div>
+      <div id="rcShare"></div>
+    </div>
+    <button class="btn" style="margin-top:16px;" onclick="openShare()">生成分享海报 →</button>
+    <button class="btn ghost" onclick="go('landing')">再测一次</button>
+    <div class="foot-note" id="resultFoot"></div>
+  </section>
+
+  <div class="modal" id="shareModal">
+    <div class="close" onclick="closeShare()">×</div>
+    <div class="sheet">
+      <h3>你的专属海报</h3>
+      <canvas id="poster" width="750" height="1334"></canvas>
+      <div class="tip">手机端长按图片保存 · 电脑端点下方下载</div>
+      <button class="btn" onclick="downloadPoster()">保存海报</button>
+    </div>
+  </div>
+
+  <div class="modal" id="privacyModal">
+    <div class="close" onclick="closePrivacy()">×</div>
+    <div class="sheet privacy-sheet">
+      <h3>隐私说明</h3>
+      <div id="privacyDetail"></div>
+      <button class="btn" style="margin-top:8px;" onclick="closePrivacy()">我知道了</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./supabase/quiz-client.js"></script>
+<script>
+/* ============================================================
+   配置区：复用时只改这里
+   ============================================================ */
+// ===== Supabase 接入配置 =====
+// 填入项目 URL 和 anon key 即启用云端；留空则本地降级运行（原型可直接体验）
+window.QUIZ_CONFIG = {
+  supabaseUrl: 'https://ajhwslbdapuqrhkycdtu.supabase.co',
+  supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFqaHdzbGJkYXB1cXJoa3ljZHR1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NTU4MzksImV4cCI6MjExMjAzMTgzOX0.FtR9gG8uXnVf1i9bW4eNVl_owi-kh_LE-0lwON2yoYU',
+  productId: 'jinli-mystic',
+  mode: 'mbti',
+};
+
+const CONFIG = {
+  brand: {
+    name: 'Offer 锦鲤体质鉴定所',
+    eyebrow: 'OFFER · 锦鲤体质鉴定所',
+    title: '你的<span class="hl">锦鲤浓度</span><br>和隐藏人设是？',
+    subtitle: '回答几道奇怪的小问题，3 秒测出你的隐藏人设。<br>准不准不重要，被夸到就很开心。',
+    cta: '免费测测我的隐藏人设 →',
+    foot: '已有 12,836 人测过 · 92% 表示被夸到了<br>娱乐向玄学测试，结果仅供娱乐',
+    uploadHead: '回答问题',
+    uploadTitle: '先玩个小游戏',
+    uploadSub: '5 道情景选择题，凭第一直觉选就好。',
+    quizPrev: '‹ 上一题',
+    quizNext: '跳过此题 ›',
+    quizFinish: '开始鉴定 ✦',
+    privacyText: '我已阅读并同意 <span class="plink" onclick="openPrivacy()">《隐私说明》</span>，并同意我的答题数据经 Supabase 处理、存储于中国境内以外地区。',
+    privacyWarn: '请先阅读并同意隐私说明再开始测评',
+    privacyDetail: [
+      ['我们收集什么', '仅你主动填写的答题选项。不会索要姓名、手机号、学校、身份证等敏感信息。'],
+      ['怎么用', '你的答案会通过 Supabase 的服务接口处理，用于生成你的测评报告。数据不会被用于模型训练，也不会出售或提供给第三方。'],
+      ['数据存储在哪里', '本产品使用 Supabase 作为后端服务，其服务器位于中国境内以外地区（如日本东京、新加坡等）。你的答题数据会被传输并存储在该等境外地区，这构成个人信息的跨境传输。'],
+      ['跨境传输与你的同意', '为向你提供测评报告，我们需要将上述数据传输至境外服务器。依据《个人信息保护法》，我们在此向你告知该情况，并通过你的勾选取得对此次跨境传输的单独同意。'],
+      ['如何保存', '数据仅用于生成你本次报告，不用于其他用途。你可以随时联系我们要求查看或删除你的数据。'],
+      ['分享说明', '生成的海报与文案由你自行决定是否分享，我们不会自动收集或公开你的测评结果。'],
+      ['你的权利', '你有权拒绝提供以上信息；拒绝后可不勾选本说明并跳过测评，不影响页面浏览。同意后若想撤回，可随时联系我们。']
+    ],
+    uploadFoot: '答题数据将经 Supabase 处理并存储于境外，详见《隐私说明》',
+    loadFish: '🐟',
+    loadTitle: '锦鲤正在翻你的答案牌…',
+    loadDesc: '隐藏人设 × 五维转运分析中，马上就好',
+    resultHead: '鉴定结果',
+    reportTitle: 'OFFER 锦鲤体质 × 隐藏人设鉴定报告',
+    resultFoot: '转发这个锦鲤，三天内有面试电话 🍀',
+    shareLbl: '我的锦鲤浓度 {total}｜隐藏人设是「{mbtiName}」（代码 {mbti}），AI 说我是「{persona}」——{quote} 来测测你是不是天选打工人',
+    pctPrefix: '锦鲤浓度 TOP ',
+    mbCaption: '你的隐藏人设 · 代码 {mbti}'
+  },
+  theme: {
+    bg:'#FFF9F2', card:'#FFFFFF', primary:'#E8683A', deep:'#B8441C',
+    soft:'#FDEDE3', gold:'#C89B3C', ink:'#3D2B1F', inkSoft:'#7A6555'
+  },
+  dimensions: ['HR眼缘值','投递回音率','面试锦鲤指数','Offer缘分度','逆风翻盘运'],
+  personas: [
+    { name:'天选被捞体质', line:'不是你去追 offer，是 offer 在找你。' },
+    { name:'松弛感天花板', line:'面试当天的你，自带让人想给高分的磁场。' },
+    { name:'暗藏锦鲤命', line:'你的好运不声张，但总在关键时刻出现。' },
+    { name:'被翻牌体质', line:'你的简历有一种让 HR 想多看两秒的魔力。' },
+    { name:'稳赢慢热型', line:'越是到最后关头，你越稳得住。' },
+    { name:'行业偏爱型', line:'你身上有一种被行业需要的气质。' }
+  ],
+  wall: [ {score:96, tag:'ENFP · 天选被捞'}, {score:91, tag:'INTJ · 松弛感天花板'}, {score:88, tag:'INFJ · 暗藏锦鲤命'} ],
+  // 题目风格切换：改 activeSet 为 campus / mystic / office 即可换一套
+  // 每套 5 题，每题 4 选项各绑定一对倾向字母，四维均衡
+  activeSet: 'mystic',
+  questionSets: {
+    // 风格一：校园日常梗（当前默认）
+    campus: [
+      { title: '明天早八的课，闹钟响了但室友还没动，你会？', options: ['喊一嗓子"起来了！"然后第一个出门', '再赖五分钟，悄悄溜进教室坐后排', '躺着想：这课到底值不值得起', '反正还有十分钟，慢慢来呗'], tags: ['E', 'I', 'N', 'P'] },
+      { title: '食堂窗口前排了四条队，你怎么选？', options: ['看哪队最快，果断排上', '跟着朋友排，他们去哪我去哪', '远远闻一下，哪个香去哪', '先绕一圈，想想昨天吃了啥'], tags: ['T', 'F', 'S', 'N'] },
+      { title: '群里有人发了个冷笑话，没人回，你会？', options: ['立刻回一个"哈哈哈哈"救场', '默默点个赞，深藏功与名', '开始分析这个笑话哪里好笑', '已读，然后忘了'], tags: ['E', 'I', 'T', 'P'] },
+      { title: '赶 ddl 前一晚，你的桌面状态是？', options: ['文件按"最终版/最终版2/真的最终版"排好', '什么都在桌面，靠图标认命', '先整理桌面，整理完不想写了', '浏览器开着八个标签页，灵感靠刷新'], tags: ['J', 'P', 'J', 'N'] },
+      { title: '如果突然有个人说"你适合做XX"，你第一反应？', options: ['真的吗？那我马上试试！', '先谢谢你，但我再想想', '你是怎么看出来的？说说理由', '适合就好，不用告诉我具体啥'], tags: ['E', 'I', 'T', 'F'] }
+    ],
+    // 风格二：玄学转运梗
+    mystic: [
+      { title: '抽到一支上上签，写的是"静待时机"，你会？', options: ['立刻发朋友圈：我要转运了！', '偷偷收藏，谁也不告诉', '心想：那我先安居，等时机来', '反复琢磨这签到底啥意思'], tags: ['E', 'I', 'J', 'N'] },
+      { title: '朋友说今天宜面试、忌拖延，你？', options: ['好好好，那就今天投简历！', '嘴上说着迷信，还是照做了', '先查查这黄历是谁写的', '管它呢，我随缘投'], tags: ['E', 'F', 'T', 'P'] },
+      { title: '如果转运仪式只能选一个，你选？', options: ['转发锦鲤并@三个好友', '戴那串一直没摘的旧手链', '把简历文件名改成"一定上岸"', '什么都不做，相信直觉'], tags: ['E', 'S', 'J', 'N'] },
+      { title: '占卜说你本月贵人运旺，你会？', options: ['主动约人喝咖啡，多聊几句', '等着贵人自己出现吧', '想想贵人可能藏在哪', '先把名片准备好再说'], tags: ['E', 'I', 'N', 'J'] },
+      { title: '看到"水逆结束"的推送，你的第一反应？', options: ['太好了！转发庆祝一下', '终于等到这天', '水逆到底怎么算的', '无所谓，日子照过'], tags: ['E', 'F', 'T', 'P'] }
+    ],
+    // 风格三：社恐打工梗
+    office: [
+      { title: '面试官说"随便聊聊"，你会？', options: ['那我真就聊开了，从爱好到星座', '礼貌微笑，等他问什么答什么', '心里打草稿：他到底想听啥', '先反问一句：您想了解哪方面？'], tags: ['E', 'I', 'T', 'F'] },
+      { title: '工作群 99+ 条消息，你的处理方式是？', options: ['逐条爬楼，一条不落', '看最后三条，其余靠猜', '先@负责人：重点是什么', '设置免打扰，晚点再说'], tags: ['J', 'S', 'T', 'P'] },
+      { title: '同事夸你"今天状态真好"，你会？', options: ['谢谢！我确实挺精神的', '是吗哈哈，我随便穿的', '他为什么突然夸我，有啥事？', '偷偷开心，表面淡定'], tags: ['E', 'S', 'N', 'I'] },
+      { title: '午休时间，你理想的状态是？', options: ['约人吃饭，边吃边聊', '戴上耳机，独自充电', '刷两道题，研究点新东西', '趴一会儿，什么都不想'], tags: ['E', 'I', 'N', 'S'] },
+      { title: '收到 offer 但还没想好去不去，你会？', options: ['先接下来， details 以后再说', '列个表，把利弊写清楚', '问问家里人和朋友的意见', '跟着感觉走，纠结就对了'], tags: ['P', 'T', 'F', 'N'] }
+    ]
+  },
+  // 运行时使用的题目（由 activeSet 决定，见文件末尾）
+  questions: [],
+  // MBTI 四维的显示名称（左字母/右字母）
+  mbtiAxes: [
+    { pair: ['E', 'I'], label: ['外向', '内向'] },
+    { pair: ['S', 'N'], label: ['实感', '直觉'] },
+    { pair: ['T', 'F'], label: ['逻辑', '情感'] },
+    { pair: ['J', 'P'], label: ['计划', '灵活'] }
+  ],
+  // 16 型人格的求职向正向文案，key 为四字母类型
+  mbtiTypes: {
+    'ESTJ': { name: '高效组织者', line: '天生把混乱变秩序，团队有你就稳了。' },
+    'ESTP': { name: '行动派先锋', line: '机会来的时候，你已经在路上了。' },
+    'ESFJ': { name: '暖心协调者', line: '有你在的地方，团队氛围就不会差。' },
+    'ESFP': { name: '氛围发动机', line: '你把快乐带进办公室，这是稀缺 talent。' },
+    'ENTJ': { name: '天生领导者', line: '你不是在执行计划，就是在制定计划。' },
+    'ENTP': { name: '创意辩论家', line: '你的大脑永远比别人多想三步。' },
+    'ENFJ': { name: '号召力核心', line: '你不只是找工作，是在找值得投入的事业。' },
+    'ENFP': { name: '热情探索者', line: '你的可能性，比任何岗位说明书都宽。' },
+    'ISTJ': { name: '可靠实干家', line: '交代给你的事，从来不用人操心第二遍。' },
+    'ISTP': { name: '冷静解决者', line: '越是突发状况，你越能稳准狠地处理。' },
+    'ISFJ': { name: '细致守护者', line: '你记得别人忽略的细节，这很了不起。' },
+    'ISFP': { name: '温柔艺术家', line: '你把审美和用心，藏在每一件小事里。' },
+    'INTJ': { name: '战略思考者', line: '你看到的不是一份工作，是十年的棋局。' },
+    'INTP': { name: '逻辑建筑师', line: '你的脑子，是一座永远在扩建的图书馆。' },
+    'INFJ': { name: '洞察型理想家', line: '你既看得清现实，也守得住理想。' },
+    'INFP': { name: '价值追光者', line: '你做事的意义感，是最珍贵的驱动力。' }
+  },
+  scoreRange: [78, 99],
+  // 接入真实 AI 时填后端地址，留空则用本地模拟
+  apiEndpoint: ''
+};
+
+/* 把主题色写入 CSS 变量 */
+Object.entries(CONFIG.theme).forEach(([k, v]) => {
+  const map = {bg:'--bg',card:'--card',primary:'--primary',deep:'--deep',soft:'--soft',gold:'--gold',ink:'--ink',inkSoft:'--ink-soft'};
+  document.documentElement.style.setProperty(map[k], v);
+});
+
+/* 初始化页面文案 */
+function initText() {
+  const b = CONFIG.brand;
+  const set = (id, html) => document.getElementById(id).innerHTML = html;
+  set('landEyebrow', b.eyebrow);
+  set('landTitle', b.title);
+  set('landSub', b.subtitle);
+  set('landCta', b.cta);
+  set('landFoot', b.foot);
+  document.getElementById('landCta').onclick = () => go('upload');
+  set('landWall', CONFIG.wall.map(w => `<div class="mini"><div class="m-score">${w.score}</div><div class="m-tag">${w.tag}</div></div>`).join(''));
+  document.getElementById('uploadHead').textContent = b.uploadHead;
+  document.getElementById('uploadTitle').textContent = b.uploadTitle;
+  document.getElementById('uploadSub').textContent = b.uploadSub;
+  document.getElementById('quizPrev').textContent = b.quizPrev;
+  document.getElementById('quizNext').textContent = b.quizNext;
+  document.getElementById('privacyText').innerHTML = b.privacyText;
+  document.getElementById('privacyDetail').innerHTML = b.privacyDetail.map(r =>
+    `<div class="row"><h4>${r[0]}</h4><p>${r[1]}</p></div>`
+  ).join('');
+  document.getElementById('uploadStart').textContent = b.quizFinish;
+  document.getElementById('uploadFoot').innerHTML = b.uploadFoot;
+  document.getElementById('loadFish').textContent = b.loadFish;
+  document.getElementById('loadTitle').textContent = b.loadTitle;
+  document.getElementById('loadDesc').textContent = b.loadDesc;
+  document.getElementById('resultHead').textContent = b.resultHead;
+  document.getElementById('rcTop').textContent = b.reportTitle;
+  document.getElementById('resultFoot').innerHTML = b.resultFoot;
+}
+
+/* ============================================================
+   结果生成：本地模拟。接真实 AI 时替换此函数即可。
+   返回结构：{scores:[], total, persona, quote, pct, share}
+   ============================================================ */
+function hash(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) { h = ((h << 5) - h + str.charCodeAt(i)) | 0; }
+  return Math.abs(h);
+}
+
+/* 根据答题选项上绑定的 MBTI 字母，累计得出四字类型与各维度倾向 */
+function calcMBTI(answers) {
+  const tally = { E:0, I:0, S:0, N:0, T:0, F:0, J:0, P:0 };
+  CONFIG.questions.forEach((q, i) => {
+    const pick = answers[i];
+    if (pick !== undefined && q.tags && q.tags[pick]) tally[q.tags[pick]]++;
+  });
+  // 若某维度两端都没被选中（跳题），用 h 兜底保证一定能得出四字类型
+  const h = hash(JSON.stringify(answers));
+  const axes = CONFIG.mbtiAxes;
+  let code = '';
+  const percents = [];
+  axes.forEach((axis, i) => {
+    const [a, b] = axis.pair;
+    let sa = tally[a], sb = tally[b];
+    if (sa === 0 && sb === 0) { sa = 1 + (h + i) % 3; sb = 1 + (h + i * 5) % 3; }
+    // 各维度独立倾向百分比，用于展示
+    const pa = Math.round(sa / (sa + sb) * 100);
+    code += sa >= sb ? a : b;
+    percents.push(pa);
+  });
+  const info = CONFIG.mbtiTypes[code] || CONFIG.mbtiTypes['ENFP'];
+  return { code, name: info.name, line: info.line, percents };
+}
+
+function buildLocalResult(seed, answers) {
+  const h = hash(seed || CONFIG.brand.name + Date.now());
+  const [lo, hi] = CONFIG.scoreRange;
+  const span = hi - lo + 1;
+  const scores = CONFIG.dimensions.map((_, i) => lo + ((h + i * 17) % span));
+  const total = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+  const p = CONFIG.personas[h % CONFIG.personas.length];
+  const pct = 1 + (h % 18);
+  const mbti = calcMBTI(answers || {});
+  const share = CONFIG.brand.shareLbl
+    .replace('{total}', total).replace('{persona}', p.name)
+    .replace('{quote}', p.line).replace('{mbti}', mbti.code)
+    .replace('{mbtiName}', mbti.name);
+  return { scores, total, persona:p.name, quote:p.line, pct, mbti, share };
+}
+
+async function generateResult(seed, answers) {
+  if (CONFIG.apiEndpoint) {
+    const r = await fetch(CONFIG.apiEndpoint, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ input: seed, answers: answers })
+    });
+    if (!r.ok) throw new Error('AI 服务暂时不可用');
+    return await r.json();
+  }
+  return buildLocalResult(seed, answers);
+}
+
+/* ============================================================
+   页面交互（复用时无需改动）
+   ============================================================ */
+const pages = { landing:'pageLanding', upload:'pageUpload', loading:'pageLoading', result:'pageResult' };
+let current = 'landing', result = null;
+
+/* 答题状态 */
+let quizIndex = 0;
+let quizAnswers = {};
+
+function resetQuiz() {
+  quizIndex = 0;
+  quizAnswers = {};
+  advancing = false;
+  document.getElementById('privacyCheck').checked = false;
+  document.getElementById('quizFill').style.width = '0%';
+  renderQuiz();
+}
+function go(name) {
+  // 回到首页或进入答题页时，重置上一轮的答题状态
+  if (name === 'landing' || name === 'upload') resetQuiz();
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(pages[name]).classList.add('active');
+  current = name;
+  window.scrollTo(0, 0);
+}
+function renderQuiz() {
+  const qs = CONFIG.questions;
+  // 防御：索引越界时钳制到合法范围，避免 undefined 导致页面卡死
+  if (quizIndex < 0) quizIndex = 0;
+  if (quizIndex > qs.length - 1) quizIndex = qs.length - 1;
+  const q = qs[quizIndex];
+  const isLast = quizIndex === qs.length - 1;
+  document.getElementById('quizNum').textContent = `第 ${quizIndex + 1} / ${qs.length} 题`;
+  document.getElementById('quizFill').style.width = `${(quizIndex / qs.length) * 100}%`;
+  document.getElementById('quizQuestion').innerHTML = `<span class="qidx">Q${quizIndex + 1}</span>${q.title}`;
+  document.getElementById('quizOptions').innerHTML = q.options.map((opt, i) =>
+    `<div class="opt ${quizAnswers[quizIndex] === i ? 'on' : ''}" onclick="pickAnswer(${i})"><span class="dot"></span><span>${opt}</span></div>`
+  ).join('');
+  document.getElementById('quizPrev').style.visibility = quizIndex > 0 ? 'visible' : 'hidden';
+  document.getElementById('quizNext').textContent = isLast ? '' : CONFIG.brand.quizNext;
+  document.getElementById('quizNext').style.visibility = isLast ? 'hidden' : 'visible';
+  document.getElementById('uploadStart').style.display = isLast ? 'block' : 'none';
+}
+function openPrivacy() { document.getElementById('privacyModal').classList.add('on'); }
+function closePrivacy() { document.getElementById('privacyModal').classList.remove('on'); }
+
+function privacyAgreed() {
+  if (document.getElementById('privacyCheck').checked) return true;
+  document.getElementById('privacyBox').classList.add('warn');
+  setTimeout(() => document.getElementById('privacyBox').classList.remove('warn'), 1200);
+  toast(CONFIG.brand.privacyWarn);
+  return false;
+}
+
+let advancing = false;
+function pickAnswer(i) {
+  if (!privacyAgreed() || advancing) return;
+  quizAnswers[quizIndex] = i;
+  renderQuiz();
+  if (quizIndex < CONFIG.questions.length - 1) {
+    advancing = true;
+    setTimeout(() => { quizIndex++; advancing = false; renderQuiz(); }, 220);
+  }
+}
+document.getElementById('quizPrev').onclick = () => {
+  if (quizIndex > 0) { quizIndex--; renderQuiz(); }
+};
+document.getElementById('quizNext').onclick = () => {
+  if (quizIndex < CONFIG.questions.length - 1) { quizIndex++; renderQuiz(); }
+};
+document.getElementById('uploadStart').onclick = () => {
+  if (privacyAgreed()) { document.getElementById('quizFill').style.width = '100%'; startTest(); }
+};
+
+function startTest() {
+  if (!privacyAgreed()) return;
+  // 把每题答案拼成种子，保证不同选择得到不同报告
+  const seed = CONFIG.questions.map((_, i) => quizAnswers[i] === undefined ? 'x' : quizAnswers[i]).join('-');
+  go('loading');
+  const fill = document.getElementById('loadFill');
+  fill.style.width = '0%';
+  let p = 0;
+  const timer = setInterval(() => {
+    p += 8 + Math.random() * 14;
+    fill.style.width = Math.min(100, p) + '%';
+  }, 280);
+  setTimeout(async () => {
+    try {
+      clearInterval(timer);
+      fill.style.width = '100%';
+      // 优先走 Supabase 后端，失败自动降级到本地计算
+      const answersArr = CONFIG.questions.map((_, i) => quizAnswers[i] === undefined ? null : quizAnswers[i]);
+      result = await QuizClient.generateReport(answersArr, () => buildLocalResult(seed, quizAnswers));
+      renderResult();
+      go('result');
+    } catch (err) {
+      toast('生成失败，请重试');
+      go('upload');
+    }
+  }, 2200);
+}
+
+function renderResult() {
+  document.getElementById('rcScore').innerHTML = result.total + '<span>/100</span>';
+  document.getElementById('rcPersona').textContent = result.persona;
+  document.getElementById('rcPct').textContent = CONFIG.brand.pctPrefix + result.pct + '%';
+  document.getElementById('rcQuote').textContent = '“' + result.quote + '”';
+  document.getElementById('rcShare').textContent = result.share;
+  // MBTI 徽章
+  const m = result.mbti;
+  document.getElementById('mbCode').textContent = m.code;
+  document.getElementById('mbName').textContent = '「' + m.name + '」';
+  document.getElementById('mbCaption').textContent = CONFIG.brand.mbCaption.replace('{mbti}', m.code) + ' · ' + m.line;
+  document.getElementById('mbDims').innerHTML = CONFIG.mbtiAxes.map((axis, i) => {
+    const pa = m.percents[i];
+    const leftLetter = axis.pair[0], rightLetter = axis.pair[1];
+    const wide = pa >= 50 ? leftLetter : rightLetter;
+    const widePct = pa >= 50 ? pa : 100 - pa;
+    const rightClass = (wide === rightLetter) ? ' right' : '';
+    return `<div class="md"><div class="md-lab"><span>${axis.label[0]} ${leftLetter}</span><span>${axis.label[1]} ${rightLetter}</span></div><div class="md-track"><div class="md-fill${rightClass}" data-w="${widePct}"></div></div></div>`;
+  }).join('');
+  setTimeout(() => {
+    document.querySelectorAll('#mbDims .md-fill').forEach(el => { el.style.width = el.dataset.w + '%'; });
+  }, 60);
+  document.getElementById('rcBars').innerHTML = CONFIG.dimensions.map((n, i) =>
+    `<div class="bar"><div class="lab"><span>${n}</span><span>${result.scores[i]}</span></div><div class="track"><div class="fill" data-w="${result.scores[i]}"></div></div></div>`
+  ).join('');
+  setTimeout(() => {
+    document.querySelectorAll('#rcBars .fill').forEach((el, i) => {
+      setTimeout(() => { el.style.width = result.scores[i] + '%'; }, i * 90);
+    });
+  }, 60);
+}
+
+function copyText() {
+  if (navigator.clipboard) navigator.clipboard.writeText(result.share).then(() => toast('已复制，去粘贴分享吧'));
+  else toast('请长按文案手动复制');
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('on');
+  setTimeout(() => el.classList.remove('on'), 1800);
+}
+function openShare() { if (window.QuizClient) QuizClient.trackShare(); drawPoster(); document.getElementById('shareModal').classList.add('on'); }
+function closeShare() { document.getElementById('shareModal').classList.remove('on'); }
+
+function drawPoster() {
+  const c = document.getElementById('poster'), x = c.getContext('2d');
+  const t = CONFIG.theme;
+  x.fillStyle = t.bg; x.fillRect(0, 0, 750, 1334);
+  x.fillStyle = t.soft; x.fillRect(0, 0, 750, 420);
+  x.textAlign = 'center';
+  x.fillStyle = t.deep; x.font = 'bold 24px sans-serif';
+  x.fillText(CONFIG.brand.name, 375, 90);
+  x.fillStyle = t.primary; x.font = 'bold 140px sans-serif';
+  x.fillText(String(result.total), 375, 265);
+  x.fillStyle = t.deep; x.font = 'bold 28px sans-serif';
+  x.fillText('/ 100  锦鲤浓度', 375, 310);
+  const m = result.mbti;
+  x.fillStyle = t.deep; x.font = 'bold 44px sans-serif';
+  x.fillText(m.code, 375, 370);
+  x.fillStyle = t.gold; x.font = 'bold 22px sans-serif';
+  x.fillText('隐藏人设「' + m.name + '」 · 代码 ' + m.code, 375, 402);
+  x.fillStyle = t.deep; x.font = 'bold 22px sans-serif';
+  x.fillText('「' + result.persona + '」 · TOP ' + result.pct + '%', 375, 438);
+
+  x.textAlign = 'left';
+  CONFIG.dimensions.forEach((n, i) => {
+    const y = 480 + i * 90;
+    x.fillStyle = t.deep; x.font = '24px sans-serif'; x.fillText(n, 80, y);
+    x.fillStyle = t.primary; x.font = 'bold 26px sans-serif'; x.fillText(String(result.scores[i]), 640, y);
+    x.fillStyle = '#F3D2BF'; x.fillRect(80, y + 16, 590, 14);
+    x.fillStyle = t.primary;
+    x.beginPath(); x.roundRect(80, y + 16, 590 * result.scores[i] / 100, 14, 7); x.fill();
+  });
+  x.fillStyle = '#FFFFFF';
+  x.beginPath(); x.roundRect(70, 970, 610, 150, 20); x.fill();
+  x.fillStyle = t.deep; x.font = '26px sans-serif';
+  wrapText(x, result.quote, 375, 1020, 560, 40);
+  x.fillStyle = t.deep; x.font = 'bold 28px sans-serif'; x.textAlign = 'center';
+  x.fillText('扫码测测你的锦鲤浓度', 375, 1210);
+  x.fillStyle = t.primary; x.fillRect(320, 1230, 110, 110);
+  x.fillStyle = '#fff'; x.font = 'bold 22px sans-serif'; x.textAlign = 'center';
+  x.fillText('扫码', 375, 1295);
+}
+function wrapText(ctx, text, x, y, maxW, lh) {
+  let line = '';
+  for (const ch of text) {
+    if (ctx.measureText(line + ch).width > maxW) { ctx.fillText(line, x, y); line = ch; y += lh; }
+    else line += ch;
+  }
+  ctx.fillText(line, x, y);
+}
+function downloadPoster() {
+  const a = document.createElement('a');
+  a.download = CONFIG.brand.name + '-报告.png';
+  a.href = document.getElementById('poster').toDataURL('image/png');
+  a.click();
+  toast('海报已保存');
+}
+
+// 根据 activeSet 选择题目风格
+CONFIG.questions = CONFIG.questionSets[CONFIG.activeSet] || CONFIG.questionSets.campus;
+
+initText();
+renderQuiz();
+</script>
+</body>
+</html>
