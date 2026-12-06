@@ -541,17 +541,19 @@ function startTest() {
 }
 
 function renderResult() {
-  document.getElementById('rcScore').innerHTML = result.riasec.affinity + '<span>/100</span>';
+  // 云端 generate-report 把 riasec 字段挂在 mbti 下；本地兜底用 riasec。两者字段一致，统一兼容。
+  const riasec = result.riasec || result.mbti;
+  document.getElementById('rcScore').innerHTML = riasec.affinity + '<span>/100</span>';
   document.getElementById('rcPersona').textContent = result.persona;
   document.getElementById('rcPct').textContent = CONFIG.brand.pctPrefix + result.pct + '%';
   document.getElementById('rcQuote').textContent = '“' + result.quote + '”';
   document.getElementById('rcShare').textContent = result.share;
   // 行业契合指数
-  document.getElementById('afScore').textContent = result.riasec.affinity;
-  document.getElementById('afNote').textContent = result.riasec.affinityNote;
-  setTimeout(() => { document.getElementById('afFill').style.width = result.riasec.affinity + '%'; }, 80);
+  document.getElementById('afScore').textContent = riasec.affinity;
+  document.getElementById('afNote').textContent = riasec.affinityNote;
+  setTimeout(() => { document.getElementById('afFill').style.width = riasec.affinity + '%'; }, 80);
   // 行业兴趣卡
-  const m = result.riasec;
+  const m = riasec;
   document.getElementById('mbCode').textContent = m.code + ' 型';
   document.getElementById('mbName').textContent = '「' + m.name + '」';
   document.getElementById('mbCaption').textContent = m.rarity + ' · ' + m.industry + ' · 辅型 ' + m.second + ' ' + m.secondName;
@@ -592,7 +594,7 @@ function drawPoster() {
   x.textAlign = 'center';
   x.fillStyle = t.deep; x.font = 'bold 24px sans-serif';
   x.fillText(CONFIG.brand.name, 375, 90);
-  const m = result.riasec;
+  const m = result.riasec || result.mbti;
   x.fillStyle = t.primary; x.font = 'bold 130px sans-serif';
   x.fillText(String(m.affinity), 375, 255);
   x.fillStyle = t.deep; x.font = 'bold 26px sans-serif';
