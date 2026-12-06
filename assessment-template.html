@@ -558,7 +558,7 @@ function renderResult() {
   document.getElementById('rcQuote').textContent = '“' + result.quote + '”';
   document.getElementById('rcShare').textContent = result.share;
   // MBTI 徽章
-  const m = result.mbti;
+  const m = result.mbti || result.riasec;
   document.getElementById('mbCode').textContent = m.code;
   document.getElementById('mbName').textContent = '「' + m.name + '」';
   document.getElementById('mbCaption').textContent = CONFIG.brand.mbCaption.replace('{mbti}', m.code) + ' · ' + m.line;
@@ -607,7 +607,7 @@ function drawPoster() {
   x.fillText(String(result.total), 375, 265);
   x.fillStyle = t.deep; x.font = 'bold 28px sans-serif';
   x.fillText('/ 100  锦鲤浓度', 375, 310);
-  const m = result.mbti;
+  const m = result.mbti || result.riasec;
   x.fillStyle = t.deep; x.font = 'bold 44px sans-serif';
   x.fillText(m.code, 375, 370);
   x.fillStyle = t.gold; x.font = 'bold 22px sans-serif';
