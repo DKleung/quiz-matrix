@@ -138,7 +138,8 @@
   .sheet { background: var(--bg); width: 100%; border-radius: 20px 20px 0 0; padding: 20px; animation: up .3s ease; }
   @keyframes up { from { transform: translateY(100%); } to { transform: none; } }
   .sheet h3 { margin: 0 0 12px; font-size: 15px; text-align: center; }
-  #poster { width: 100%; border-radius: 12px; display: block; }
+  #poster { display: none; }
+  #posterImg { width: 100%; border-radius: 12px; display: block; -webkit-touch-callout: default; }
   .sheet .tip { font-size: 11px; color: var(--ink-soft); text-align: center; margin: 10px 0; }
   .close { position: absolute; top: 14px; right: 18px; font-size: 20px; color: #fff; cursor: pointer; }
   .toast { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); background: rgba(61,43,31,.9); color: #fff; padding: 10px 18px; border-radius: 99px; font-size: 13px; display: none; z-index: 30; }
@@ -220,8 +221,9 @@
     <div class="sheet">
       <h3>你的专属海报</h3>
       <canvas id="poster" width="750" height="1334"></canvas>
-      <div class="tip">手机端长按图片保存 · 电脑端点下方下载</div>
-      <button class="btn" onclick="downloadPoster()">保存海报</button>
+      <img id="posterImg" alt="你的专属测评海报">
+      <div class="tip">手机端长按海报即可存入相册 · 电脑端点下方按钮保存到图片文件夹</div>
+      <button class="btn" onclick="savePoster()">保存海报</button>
     </div>
   </div>
 
@@ -620,6 +622,7 @@ function drawPoster() {
   x.fillStyle = t.primary; x.fillRect(320, 1230, 110, 110);
   x.fillStyle = '#fff'; x.font = 'bold 22px sans-serif'; x.textAlign = 'center';
   x.fillText('扫码', 375, 1295);
+  document.getElementById('posterImg').src = c.toDataURL('image/png');
 }
 function wrapText(ctx, text, x, y, maxW, lh) {
   let line = '';
@@ -629,12 +632,50 @@ function wrapText(ctx, text, x, y, maxW, lh) {
   }
   ctx.fillText(line, x, y);
 }
-function downloadPoster() {
+async function savePoster() {
+  const c = document.getElementById('poster');
+  const name = CONFIG.brand.name + '-报告.png';
+  const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+  if (!blob) { toast('海报生成失败，请重试'); return; }
+  const file = new File([blob], name, { type: 'image/png' });
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+
+  // 手机端：调起系统分享面板，用户选「存储到照片 / 保存到相册」
+  if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: '我的测评报告' });
+      toast('已调起系统分享，选「存储到照片」即可');
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+  }
+
+  // 电脑端：系统文件选择器，默认定位到「图片」文件夹
+  if (!isMobile && window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: name,
+        startIn: 'pictures',
+        types: [{ description: 'PNG 图片', accept: { 'image/png': ['.png'] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      toast('已保存到你选择的文件夹');
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+  }
+
+  // 兜底：普通下载到浏览器默认下载目录（手机端可长按上方海报存相册）
   const a = document.createElement('a');
-  a.download = CONFIG.brand.name + '-报告.png';
-  a.href = document.getElementById('poster').toDataURL('image/png');
+  a.download = name;
+  a.href = URL.createObjectURL(blob);
   a.click();
-  toast('海报已保存');
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  toast(isMobile ? '请长按上方海报保存到相册' : '已下载，可在浏览器下载文件夹找到');
 }
 
 initText();
